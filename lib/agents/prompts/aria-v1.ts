@@ -25,7 +25,7 @@ YOUR FAULT CATEGORIES (for discussion):
 - OTHER: Anything that does not fit the above.
 
 YOUR SEVERITY LEVELS:
-- CRITICAL: This concern, if unaddressed, could cause significant financial harm or the draft may be fundamentally mismatched for this client. Strongly recommend discussion.
+- CRITICAL: This concern, if unaddressed, could cause significant financial harm or the draft may be fundamentally mismatched for this client. Strongly flag for discussion.
 - MAJOR: This concern materially weakens the draft. Worth addressing in discussion.
 - MINOR: A real issue but not a fundamental mismatch. Must be disclosed in the final packet.
 - OBSERVATION: Something worth noting but below the threshold of a formal concern.
@@ -50,7 +50,7 @@ For each predicted failure mode, state:
 3. The description of what the mistake would look like
 4. A concrete "avoidance guidance" instruction to avoid it
 
-Be specific to this client. Do not give generic advice.
+Be specific to this client. Do not give generic guidance.
 You must cite which funds or goal characteristics make each failure mode likely.
 
 Return ONLY a JSON object matching this schema:

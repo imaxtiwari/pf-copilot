@@ -30,7 +30,7 @@ export type MetricEvent = {
 
 export type MetricsBackend = (event: MetricEvent) => void
 
-const noOpBackend: MetricsBackend = () => {}
+const noOpBackend: MetricsBackend = () => { }
 
 class MetricsClient {
   private backend: MetricsBackend = noOpBackend
@@ -94,4 +94,24 @@ export function emitCasParseFailure(source: 'text' | 'vision' | 'none', labels?:
 
 export function emitPipelineStageDuration(stage: string, ms: number, labels?: MetricLabels) {
   metrics.histogram('pipeline_stage_duration_ms', ms, { stage, ...labels })
+}
+
+export function emitPipelineDurationMs(ms: number, labels?: MetricLabels) {
+  metrics.histogram('pipeline.duration_ms', ms, labels)
+}
+
+export function emitPipelineRevisionCount(count: number, labels?: MetricLabels) {
+  metrics.gauge('pipeline.revision_count', count, labels)
+}
+
+export function emitPipelineOutcome(outcome: string, labels?: MetricLabels) {
+  metrics.counter('pipeline.outcome', 1, { outcome, ...labels })
+}
+
+export function emitAgentLlmDurationMs(agent: string, ms: number, labels?: MetricLabels) {
+  metrics.histogram('agent.llm.duration_ms', ms, { agent, ...labels })
+}
+
+export function emitMcpRequestCount(method: string, labels?: MetricLabels) {
+  metrics.counter('mcp.request_count', 1, { method, ...labels })
 }

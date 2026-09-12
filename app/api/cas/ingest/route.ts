@@ -133,7 +133,7 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  // Enqueue background recommendation pipeline (rate-limited: one per user per 10 min).
+  // Enqueue background educational simulation pipeline (rate-limited: one per user per 10 min).
   // This is fire-and-forget; failures are logged but do not fail the upload.
   try {
     const pipelineLimit = await rateLimit(req, {

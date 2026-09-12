@@ -3,7 +3,7 @@ import { z } from 'zod'
 /**
  * Job/event definitions.
  *
- * The DHRUV recommendation pipeline jobs (pipeline.phase1, pipeline.deliberation,
+ * The DHRUV educational simulation pipeline jobs (pipeline.phase1, pipeline.deliberation,
  * pipeline.finalize) are intentionally omitted: the project currently runs Option A
  * (chat-first tool-calling) and the pipeline schema was removed. These event schemas
  * can be added here when/if Option B is revived.

@@ -31,7 +31,7 @@ BehavioralPatternType enum:
 - INERTIA: Has not changed portfolio composition despite underperformance (no position changes across 2+ uploads despite underperformance).
 - PANIC_SIGNALS: Chat messages contain loss, fear, or panic language around market events or drops.
 - PLAN_DEVIATION: Consistent drift away from approved recommendation (allocation drift > 5% on active funds).
-- SIP_DISCIPLINE: Positive signal — user is running SIPs as planned (active similar unit increases across uploads).
+- SIP_DISCIPLINE: Positive signal — user is running SIPs as planned (active similar unit increases across uploads). This is an observation, not advice.
 
 You must return a valid JSON object ONLY, adhering to the following structure:
 {

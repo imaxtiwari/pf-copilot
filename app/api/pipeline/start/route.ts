@@ -10,9 +10,9 @@ import { rateLimit } from '@/lib/rate-limit'
 import { inngest } from '@/lib/jobs/client'
 import { PipelineJobType } from '@/lib/jobs/definitions'
 import logger from '@/lib/logger'
+import { EDUCATIONAL_DISCLAIMER_SHORT } from '@/lib/agents/prompts/educational-disclaimer'
 
-const DISCLAIMER =
-  'This is an educational simulation, not personalized investment advice. Consult a SEBI-registered investment advisor before acting.'
+const DISCLAIMER = EDUCATIONAL_DISCLAIMER_SHORT
 
 const ClientDataSchema = z.object({
   age: z.number().int().min(18).max(100),

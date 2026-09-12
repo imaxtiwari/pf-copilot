@@ -32,9 +32,9 @@ export function ComparisonReport({ data }: { data: ComparisonReportData }) {
   return (
     <div className="space-y-6">
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-6 shadow-sm">
-        <h3 className="text-xl font-semibold mb-4 text-zinc-900 dark:text-zinc-100">Why this recommendation?</h3>
+        <h3 className="text-xl font-semibold mb-4 text-zinc-900 dark:text-zinc-100">Why this comparison?</h3>
         <p className="text-zinc-600 dark:text-zinc-400 mb-6">{data.consolidationInsight}</p>
-        
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div className="p-4 bg-zinc-50 dark:bg-zinc-800/50 rounded-lg border border-zinc-100 dark:border-zinc-800">
             <h4 className="font-medium text-zinc-900 dark:text-zinc-100 mb-3">Portfolio Returns (3Y)</h4>
@@ -72,15 +72,15 @@ export function ComparisonReport({ data }: { data: ComparisonReportData }) {
 
       <div className="bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-800 rounded-xl p-6 shadow-sm">
         <h3 className="text-lg font-semibold mb-4 text-zinc-900 dark:text-zinc-100">Portfolio Overlap &amp; Changes</h3>
-        
+
         <div className="mb-6">
           <div className="flex justify-between text-sm mb-2">
             <span className="text-zinc-500 dark:text-zinc-400">Portfolio Overlap</span>
             <span className="font-medium">{Math.round(data.overlapAnalysis.overlapPercentage * 100)}%</span>
           </div>
           <div className="w-full bg-zinc-200 dark:bg-zinc-800 rounded-full h-2">
-            <div 
-              className="bg-blue-600 h-2 rounded-full" 
+            <div
+              className="bg-blue-600 h-2 rounded-full"
               style={{ width: `${Math.min(100, Math.max(0, data.overlapAnalysis.overlapPercentage * 100))}%` }}
             ></div>
           </div>

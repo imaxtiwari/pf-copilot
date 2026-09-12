@@ -60,7 +60,7 @@ const RUN_ID = '00000000-0000-0000-0000-000000000001'
 const OTHER_RUN_ID = '00000000-0000-0000-0000-000000000002'
 const USER_ID = '00000000-0000-0000-0000-000000000010'
 
-function makeRequest(path: string, options?: RequestInit): NextRequest {
+function makeRequest(path: string, options?: ConstructorParameters<typeof NextRequest>[1]): NextRequest {
   return new NextRequest(`http://localhost${path}`, options)
 }
 
@@ -91,6 +91,12 @@ describe('Pipeline API', () => {
     mockRateLimit.mockResolvedValue({ success: true, limit: 5, remaining: 4, reset: Date.now() / 1000 + 3600, retryAfter: 0 })
     mockInngestSend.mockResolvedValue({ ids: ['event-1'] })
     mockDbInsert.mockReturnValue({ values: () => ({ returning: () => Promise.resolve([{ runId: RUN_ID }]) }) })
+    const mockDb = {
+      select: mockDbSelect,
+      insert: () => mockDbInsert(),
+      query: { portfolioHoldings: { findMany: mockDbQuery } },
+      transaction: mockDbTransaction,
+    }
     mockDbTransaction.mockImplementation(async (callback: (tx: unknown) => Promise<unknown>) => callback(mockDb))
   })
 

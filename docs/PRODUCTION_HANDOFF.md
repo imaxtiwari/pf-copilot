@@ -3,7 +3,7 @@
 **Version:** 0.1.0  
 **Date:** 2026-08-25  
 **Repository:** `imaxtiwari/pf-copilot`  
-**Production URL:** https://pf-copilot-eight.vercel.app  
+**Production URL:** <https://pf-copilot-eight.vercel.app>  
 
 ---
 
@@ -54,7 +54,7 @@ flowchart TB
 ### Key modules
 
 | Module | Responsibility |
-|--------|----------------|
+| -------- | ---------------- |
 | `app/api/*` | HTTP API surface; all routes return the standardized `ok`/`err` envelope. |
 | `lib/orchestrator.ts` | Multi-tool chat orchestrator with cost budget, safety classifier, and citations. |
 | `lib/safety/classifier.ts` | Server-side no-advice guardrail; defaults to `safe` on failure. |
@@ -89,7 +89,7 @@ flowchart TB
 ## 3. Required environment variables
 
 | Variable | Required | Description |
-|----------|----------|-------------|
+| ---------- | ---------- | ------------- |
 | `DATABASE_URL` | Yes | PostgreSQL connection string. |
 | `AZURE_OPENAI_ENDPOINT` | Yes* | Azure OpenAI resource endpoint. |
 | `AZURE_OPENAI_API_KEY` | Yes* | Azure OpenAI API key. |
@@ -137,7 +137,6 @@ flowchart TB
 4. Restore from the latest backup if data loss occurred.
 5. The app will fail fast on missing `DATABASE_URL`; ensure env vars are set.
 
-
 ---
 
 ## 5. Security checklist
@@ -145,19 +144,24 @@ flowchart TB
 - [ ] **Secrets:** No secrets in source, tests, logs, or fixtures (verified with `gitleaks detect`).
 - [ ] **Env vars:** All sensitive values are injected at runtime; `.env.local` is in `.gitignore`.
 - [ ] **Authentication:** API routes use `getCurrentUser()` and return `unauthorizedResponse()` when absent.
-- [ ] **Authorization:** Supabase RLS policies are defined in `db/migrations/0001_rls_policies.sql`.
+- [ ] **Authorization:** Supabase RLS policies are defined in `db/migrations/0001_rls_policies.sql` and `db/migrations/0006_pipeline_security.sql`.
 - [ ] **Rate limiting:** Production uses Upstash Redis; local dev falls back to in-memory.
 - [ ] **Input validation:** All API routes validate inputs with Zod where applicable.
 - [ ] **PDF handling:** CAS PDF buffers are memory-only; raw bytes are never persisted.
-- [ ] **No advice guardrail:** `NO_ADVICE_CLAUSE` is embedded in prompts and a server-side classifier enforces it.
+- [ ] **No advice guardrail:** `NO_ADVICE_CLAUSE` is embedded in prompts, a shared disclaimer module is used across agents/APIs, and a server-side classifier enforces it.
+- [ ] **Audit immutability:** `pipeline_audit_logs` is append-only via triggers in `db/migrations/0006_pipeline_security.sql`.
 - [ ] **Dependencies:** `npm audit` findings are documented and mitigated (see FINAL_REPORT.md).
+
+### Pipeline security review
+
+See [`docs/PIPELINE_SECURITY_REVIEW.md`](./PIPELINE_SECURITY_REVIEW.md) for the full RLS, auth, secrets, audit, and URL-call review.
 
 ---
 
 ## 6. Performance baseline
 
 | Operation | Expected p95 | Notes |
-|-----------|--------------|-------|
+| ----------- | -------------- | ------- |
 | `/api/health` | < 100 ms | DB + Redis + Azure health checks. |
 | `/api/chat` | 2–8 s | Depends on tool iterations and LLM latency. Budget: 12 s. |
 | `/api/chat/stream` | 1–6 s | First event to final event. |
@@ -168,7 +172,7 @@ flowchart TB
 ### Token cost baseline (USD)
 
 | Model | Use case | Blended cost / 1k tokens |
-|-------|----------|--------------------------|
+| ------- | ---------- | -------------------------- |
 | GPT-4o-mini | Orchestrator, safety classifier | ~$0.000375 |
 | GPT-4o | Vision CAS fallback, complex explanations | ~$0.005–$0.015 |
 | text-embedding-3-large | Factsheet / stock embeddings | ~$0.00013 |
@@ -184,7 +188,7 @@ Set `TOKEN_COST_PER_1K_USD` to override the orchestrator default.
 All services emit pino JSON logs. Key log lines:
 
 | Message | Level | Meaning |
-|---------|-------|---------|
+| --------- | ------- | --------- |
 | `orchestrator: turn complete` | info | Successful chat turn. |
 | `orchestrator: failed to increment user cost` | warn | Cost update failed; non-fatal. |
 | `safety classifier returned invalid schema` | warn | Classifier fallback to `safe`. |
@@ -195,7 +199,7 @@ All services emit pino JSON logs. Key log lines:
 ### Recommended alerts
 
 | Alert | Threshold | Severity |
-|-------|-----------|----------|
+| ------- | ----------- | ---------- |
 | Error rate > 1% | 5-minute window | page |
 | `/api/chat` p95 > 12 s | 10-minute window | warning |
 | Rate-limit blocks > 10/min | 5-minute window | warning |
@@ -213,7 +217,7 @@ All services emit pino JSON logs. Key log lines:
 ## 8. Known issues and mitigations
 
 | Issue | Impact | Mitigation |
-|-------|--------|------------|
+| ------- | -------- | ------------ |
 | `npm audit` high/critical findings in transitive deps (Next.js, postcss, sharp, etc.) | Potential security exposure. | Documented in FINAL_REPORT.md; plan upgrade path to Next.js 16.3.2+ and latest toolchain. |
 | Local E2E blocked by migration journal drift. | Cannot run Playwright against local dev DB until fixed. | Fixed `_journal.json` to include `0003` and `0004`; local DBs created via `push` need `__drizzle_migrations` seeded before `db:migrate` can run. |
 | GitHub Actions Node.js 20 deprecation warnings. | Non-breaking CI noise. | Bump `actions/checkout`, `actions/setup-node`, `actions/upload-artifact` to v4 Node 20 versions. |
@@ -223,9 +227,9 @@ All services emit pino JSON logs. Key log lines:
 ## 9. Contacts and escalation
 
 - **On-call engineer:** TBD
-- **Azure OpenAI support:** https://azure.microsoft.com/support
-- **Vercel status:** https://www.vercel-status.com
-- **Supabase status:** https://status.supabase.com
+- **Azure OpenAI support:** <https://azure.microsoft.com/support>
+- **Vercel status:** <https://www.vercel-status.com>
+- **Supabase status:** <https://status.supabase.com>
 
 ### 4.3 Queue / background job backlog
 
@@ -245,7 +249,6 @@ All services emit pino JSON logs. Key log lines:
 3. If a tool produced advice-like content, tighten the tool prompt in `lib/prompts/*`.
 4. Add a regression eval case in `tests/eval/`.
 5. If the classifier mis-classified, review `lib/safety/classifier.ts` thresholds.
-
 
 - [ ] Run `npm run vercel-build` locally or push to `main` to trigger Vercel.
 - [ ] Verify migrations applied successfully (`npm run db:migrate`).

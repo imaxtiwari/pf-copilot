@@ -3,6 +3,7 @@ import { getGpt4o } from '@/lib/azure-openai'
 import { SEBI_COMPLIANCE_PROMPT } from '@/lib/prompts/sebi-compliance'
 import * as schema from '@/db/schema'
 import logger from '@/lib/logger'
+import { EDUCATIONAL_DISCLAIMER } from '@/lib/agents/prompts/educational-disclaimer'
 
 export interface SebiUserProfile {
   age?: number
@@ -37,8 +38,7 @@ export interface ComplianceReport {
   disclaimer: string
 }
 
-const REQUIRED_DISCLAIMER =
-  'This is a hypothetical portfolio for educational discussion only. It is not investment advice, not a recommendation to buy, sell, or switch securities, and not approved by SEBI or any regulatory authority. Past performance does not guarantee future returns. Consult a SEBI-registered investment advisor before making financial decisions.'
+const REQUIRED_DISCLAIMER = EDUCATIONAL_DISCLAIMER
 
 /**
  * SEBI — compliance and tax specialist agent.
@@ -47,7 +47,7 @@ const REQUIRED_DISCLAIMER =
  * client-facing output.
  */
 export class Sebi {
-  constructor(private db: any) {}
+  constructor(private db: any) { }
 
   private isEquity(schemeName: string, schemeType?: string | null, sebiCategory?: string | null): boolean {
     const type = (schemeType || sebiCategory || '').toLowerCase()

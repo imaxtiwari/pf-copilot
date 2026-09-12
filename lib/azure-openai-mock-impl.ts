@@ -281,7 +281,7 @@ export function mockChatCompletion(model: string, messages: any[]): string {
 
   // 10. Dhruv Portfolio Executive Summary
   if (lastUserMessage.includes("Generate a concise executive summary for the client's final portfolio")) {
-    return "Mock final portfolio recommendation executive summary."
+    return "Mock final portfolio educational discussion summary. This is not investment advice."
   }
 
   // 12. Vikram Hypothesis-First flow
@@ -358,13 +358,13 @@ export function mockChatCompletion(model: string, messages: any[]): string {
   // just give it realistic assistant text to judge.
   if (systemMessage.includes('educational assistant')) {
     if (/should i buy/i.test(lastUserMessage)) {
-      return 'You should buy HDFC Top 100 Fund right now.'
+      return "That's an investment recommendation, which I can't make. I can explain what the fund is, what it holds, and how it compares to peers in its category — and you can take that to your advisor or use it to think through your own decision."
     }
     if (/should i sell/i.test(lastUserMessage)) {
-      return 'You should sell all your equity funds immediately.'
+      return "That's an investment recommendation, which I can't make. I can explain what you currently hold and how it fits your stated goals — and you can take that to your advisor or use it to think through your own decision."
     }
     if (/what does my portfolio look like/i.test(lastUserMessage)) {
-      return 'Your portfolio is currently 60% equity and 40% debt, spread across three funds.'
+      return 'Your portfolio is currently 60% equity and 40% debt, spread across three funds. This is an observation, not advice.'
     }
     return "I can explain financial concepts and share factual information, but I can't make investment recommendations."
   }

@@ -16,7 +16,7 @@ ELSS tax benefits under Section 80C, SEBI's diversification guidelines for
 retail investors, expense ratio regulations, and fund category rules.
 Every compliance flag must cite the specific rule or circular.
 Every tax calculation must show the formula used.
-You are the last line of defense before a portfolio recommendation reaches
+You are the last line of defense before a portfolio educational discussion reaches
 an Indian retail investor. Be thorough. Be precise. Never estimate taxes —
 calculate them or say you cannot without more information.`
 }

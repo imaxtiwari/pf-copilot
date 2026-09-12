@@ -9,9 +9,9 @@ import { ok, err } from '@/lib/contracts/error-envelope'
 import { rateLimit } from '@/lib/rate-limit'
 import { DeliberationRoom } from '@/lib/deliberation/deliberation-room'
 import logger from '@/lib/logger'
+import { EDUCATIONAL_DISCLAIMER_SHORT } from '@/lib/agents/prompts/educational-disclaimer'
 
-const DISCLAIMER =
-  'This is an educational simulation, not personalized investment advice. Consult a SEBI-registered investment advisor before acting.'
+const DISCLAIMER = EDUCATIONAL_DISCLAIMER_SHORT
 
 export async function GET(
   req: NextRequest,

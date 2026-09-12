@@ -6,7 +6,7 @@
 
 > ⚠️ **Educational tool — NOT investment advice.** PF Copilot explains concepts, parses your statements, and shows factual portfolio analytics. It will never tell you to buy, sell, hold, or switch any security.
 
-Live demo: https://pf-copilot-eight.vercel.app
+Live demo: <https://pf-copilot-eight.vercel.app>
 
 ---
 
@@ -118,7 +118,7 @@ Browser
 ### Technology stack
 
 | Layer | Technology |
-|-------|------------|
+| ------- | ------------ |
 | Framework | Next.js 16 (App Router), React 19, TypeScript |
 | Styling | Tailwind CSS v4 |
 | Database | PostgreSQL 15+ with `pgvector` extension |
@@ -165,7 +165,8 @@ Browser
 │   ├── jobs/               # Inngest job definitions and handlers
 │   ├── llm/                # Structured LLM call helper
 │   ├── logger.ts           # pino logger
-│   ├── metrics.ts          # Chat latency / token / refusal metrics
+│   ├── metrics.ts          # Chat latency / token / refusal / pipeline / agent LLM metrics
+│   ├── llm-instrumentation.ts # Agent LLM call wrapper with latency metrics
 │   ├── orchestrator.ts     # Multi-tool chat orchestrator
 │   ├── portfolio/          # Portfolio allocation, snapshots, XIRR, insights
 │   ├── prompts/            # Versioned system prompts
@@ -335,7 +336,7 @@ The orchestrator (`lib/orchestrator.ts`) is the brain of the conversational expe
 ### Available tools
 
 | Tool | Purpose | File |
-|------|---------|------|
+| ------ | --------- | ------ |
 | `get_portfolio` | Fetch user's current holdings. | `lib/tools/get-portfolio.ts` |
 | `compute_personal_inflation` | Return the user's stored inflation rate (warns if stale). | `lib/tools/compute-inflation.ts` |
 | `compute_real_returns` | Compute nominal vs. real returns for holdings. | `lib/tools/compute-real-returns.ts` |
@@ -450,7 +451,7 @@ npm run eval                # LLM eval suite (requires .env.local + running DB)
 Configured in `vitest.config.ts`:
 
 | Metric | Threshold |
-|--------|-----------|
+| -------- | ----------- |
 | Lines | 70% |
 | Statements | 70% |
 | Branches | 60% |
@@ -459,7 +460,7 @@ Configured in `vitest.config.ts`:
 ### 11.3 Test matrix
 
 | Suite | Files | Notes |
-|-------|-------|-------|
+| ------- | ------- | ------- |
 | Unit + Integration | 54 files, 450+ tests | Pure functions, auth, rate-limiting, CAS/demat parsing, orchestrator tooling, API route integration tests with mocked DB/auth/orchestrator. |
 | E2E | `tests/e2e/chat-stream.spec.ts`, `tests/e2e/happy-path.spec.ts` | Requires running dev server; `happy-path` uses the committed synthetic CAS fixture `tests/fixtures/cas-sample.pdf`. |
 | Eval | `tests/eval/runner.ts` + golden fixtures | LLM-based evals for CAS extraction and fund explanation. |
@@ -543,7 +544,7 @@ See `CLAUDE.md` for the full contributor rulebook. Highlights:
 ## 15. Glossary
 
 | Term | Meaning |
-|------|---------|
+| ------ | --------- |
 | **AMFI** | Association of Mutual Funds in India |
 | **CAS** | Consolidated Account Statement (NSDL/CDSL) |
 | **Demat** | Dematerialized securities account (direct equity) |
@@ -586,7 +587,7 @@ curl https://your-deployment.vercel.app/api/health/deep
 PF Copilot emits structured pino logs. Key signals to alert on:
 
 | Signal | Threshold | Severity |
-|--------|-----------|----------|
+| -------- | ----------- | ---------- |
 | Error rate > 1% | 5-minute window | page |
 | `/api/chat` p95 > 12 s | 10-minute window | warning |
 | Rate-limit blocks > 10/min | 5-minute window | warning |
@@ -595,7 +596,6 @@ PF Copilot emits structured pino logs. Key signals to alert on:
 | Safety refusals > 5% of turns | daily | warning |
 
 See `docs/PRODUCTION_HANDOFF.md` for full runbooks.
-
 
 ---
 
@@ -634,7 +634,7 @@ This state is consumed by `components/agent-activity-panel.tsx` and `components/
 ### Portfolio
 
 | Route | Method | Description |
-|-------|--------|-------------|
+| ------- | -------- | ------------- |
 | `GET /api/portfolio/holdings` | GET | Current holdings for the session user. |
 | `GET /api/portfolio/insights` | GET | Latest generated insight; backfills on demand. |
 | `GET /api/portfolio/allocation` | GET | AMFI-category-based allocation buckets. |
@@ -644,7 +644,7 @@ This state is consumed by `components/agent-activity-panel.tsx` and `components/
 ### CAS / demat
 
 | Route | Method | Description |
-|-------|--------|-------------|
+| ------- | -------- | ------------- |
 | `POST /api/cas/ingest` | POST | Legacy CAS upload endpoint (auto-confirm on high confidence). |
 | `POST /api/cas/review-session` | POST | Create a review session for a CAS PDF. |
 | `POST /api/cas/confirm` | POST | Persist a reviewed extraction. |
@@ -653,7 +653,7 @@ This state is consumed by `components/agent-activity-panel.tsx` and `components/
 ### Chat
 
 | Route | Method | Description |
-|-------|--------|-------------|
+| ------- | -------- | ------------- |
 | `POST /api/chat` | POST | Single synchronous chat turn. |
 | `POST /api/chat/stream` | POST | Streaming chat turn via SSE. |
 | `GET /api/chat/audit` | GET | Recent chat messages for audit page. |
@@ -663,7 +663,7 @@ This state is consumed by `components/agent-activity-panel.tsx` and `components/
 ### Jobs and alerts
 
 | Route | Method | Description |
-|-------|--------|-------------|
+| ------- | -------- | ------------- |
 | `GET /api/scheduler` | GET | List available background job types. |
 | `POST /api/scheduler` | POST | Enqueue background jobs. |
 | `POST /api/inngest` | POST | Inngest serve endpoint. |
@@ -699,10 +699,12 @@ The chat supports English and Hinglish (Devanagari script detection in `lib/orch
 Read-only audit views for recent conversations. Useful for debugging safety incidents and reviewing what the assistant actually said.
 
 # Local development helpers
+
 MOCK_LLM=true
 ALLOW_LEGACY_DEV_USER=true
 LOG_LEVEL=info
 COOKIE_SECRET=change-me-to-a-random-string
+
 ```
 
 See `.env.example` for the full variable list and descriptions.
@@ -744,6 +746,7 @@ npm run build
 ├── README.md               # This file
 ├── CLAUDE.md               # Contributor rules and conventions
 └── package.json
+
 ```
 
 | **Lazy DB / Azure client initialization** | `lib/db.ts` and the Azure OpenAI factories initialize on first use, so `next build` does not need `DATABASE_URL` or Azure credentials during static page generation. |

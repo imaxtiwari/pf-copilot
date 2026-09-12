@@ -85,11 +85,11 @@ Answers to 5 essential questions:
         : ''
       prompt += `
 RIYA's behavioral assessment: ${guidance}.
-Adjust your strategy framework recommendation accordingly.
+Adjust your strategy framework discussion accordingly.
 `
       if (behavioralFingerprint.riskToleranceReality === 'LOWER_THAN_STATED') {
         prompt += `
-IMPORTANT: RIYA has assessed that the client's actual risk tolerance is LOWER THAN STATED. You must adjust your strategy framework selection and recommended risk profile towards a more conservative allocation.
+IMPORTANT: RIYA has assessed that the client's actual risk tolerance is LOWER THAN STATED. You must adjust your strategy framework discussion towards more conservative options for educational purposes.
 `
       }
     }
@@ -417,11 +417,11 @@ ${researchContext}
         : ''
       prompt += `
 RIYA's behavioral assessment: ${guidance}.
-Adjust your strategy framework recommendation accordingly.
+Adjust your strategy framework discussion accordingly.
 `
       if (behavioralFingerprint.riskToleranceReality === 'LOWER_THAN_STATED') {
         prompt += `
-IMPORTANT: RIYA has assessed that the client's actual risk tolerance is LOWER THAN STATED. You must adjust your strategy framework selection towards more conservative options.
+IMPORTANT: RIYA has assessed that the client's actual risk tolerance is LOWER THAN STATED. You must adjust your strategy framework discussion towards more conservative options for educational purposes.
 `
       }
     }

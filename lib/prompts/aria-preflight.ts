@@ -17,7 +17,7 @@ For each predicted failure mode, state:
 3. The description of what the mistake would look like
 4. A concrete "avoidance guidance" instruction to avoid it
 
-Be specific to this client. Do not give generic advice.
+Be specific to this client. Do not give generic guidance.
 You must cite which funds or goal characteristics make each failure mode likely.
 
 Return ONLY a JSON object matching this schema:

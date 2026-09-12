@@ -5,6 +5,11 @@ import * as schema from '../../../../db/schema'
 import { PipelineJobType, type PipelineJobPayloadMap } from '../../definitions'
 import { generateInsight, persistInsight } from '../../../portfolio/insights'
 import logger from '../../../logger'
+import {
+  emitPipelineDurationMs,
+  emitPipelineStageDuration,
+  emitPipelineOutcome,
+} from '../../../metrics'
 
 const RETRY_POLICY = 3
 
@@ -126,19 +131,37 @@ export async function handlePipelineStart(
 ): Promise<{ runId: string; status: string }> {
   const { userId, uploadId, runId: existingRunId, clientData } = event.data
   let runId: string | undefined
+  const pipelineStartedAt = Date.now()
 
   try {
+    const intakeStartedAt = Date.now()
     runId = await step.run('intake', async () => intakeRun({ userId, uploadId, runId: existingRunId, clientData }))
-    await step.run('load-holdings', async () => loadHoldings({ userId, uploadId, runId: runId! }))
-    await step.run('generate-insight', async () => generatePipelineInsight({ userId, uploadId, runId: runId! }))
-    await step.run('finalize', async () => finalizeRun(runId!))
+    emitPipelineStageDuration('intake', Date.now() - intakeStartedAt, { run_id: runId, user_id: userId })
 
-    logger.info({ runId, userId, uploadId }, 'pipeline: completed')
+    const loadStartedAt = Date.now()
+    await step.run('load-holdings', async () => loadHoldings({ userId, uploadId, runId: runId! }))
+    emitPipelineStageDuration('load-holdings', Date.now() - loadStartedAt, { run_id: runId, user_id: userId })
+
+    const insightStartedAt = Date.now()
+    await step.run('generate-insight', async () => generatePipelineInsight({ userId, uploadId, runId: runId! }))
+    emitPipelineStageDuration('generate-insight', Date.now() - insightStartedAt, { run_id: runId, user_id: userId })
+
+    const finalizeStartedAt = Date.now()
+    await step.run('finalize', async () => finalizeRun(runId!))
+    emitPipelineStageDuration('finalize', Date.now() - finalizeStartedAt, { run_id: runId, user_id: userId })
+
+    const durationMs = Date.now() - pipelineStartedAt
+    emitPipelineDurationMs(durationMs, { run_id: runId, user_id: userId, outcome: 'completed' })
+    emitPipelineOutcome('completed', { run_id: runId, user_id: userId })
+    logger.info({ runId, userId, uploadId, durationMs }, 'pipeline: completed')
     return { runId, status: 'COMPLETED' }
   } catch (error) {
+    const durationMs = Date.now() - pipelineStartedAt
     await step.run('mark-failed', async () => markFailed(runId, error))
+    emitPipelineDurationMs(durationMs, { run_id: runId, user_id: userId, outcome: 'failed' })
+    emitPipelineOutcome('failed', { run_id: runId, user_id: userId })
     logger.error(
-      { userId, uploadId, runId, error: error instanceof Error ? error.message : String(error) },
+      { userId, uploadId, runId, durationMs, error: error instanceof Error ? error.message : String(error) },
       'pipeline: failed',
     )
     throw error
