@@ -14,17 +14,47 @@ type PipelineStep = {
 
 type PipelineContext = {
   userId: string
-  uploadId: string
+  uploadId?: string
+  runId: string
 }
 
-async function createRun(ctx: PipelineContext): Promise<string> {
+async function intakeRun(ctx: {
+  userId: string
+  uploadId?: string
+  runId?: string
+  clientData?: Record<string, unknown>
+}): Promise<string> {
+  if (ctx.runId) {
+    const [existing] = await db
+      .select({ runId: schema.pipelineRuns.runId, clientId: schema.pipelineRuns.clientId })
+      .from(schema.pipelineRuns)
+      .where(eq(schema.pipelineRuns.runId, ctx.runId))
+      .limit(1)
+
+    if (!existing) {
+      throw new Error(`Pipeline run ${ctx.runId} not found`)
+    }
+    if (existing.clientId !== ctx.userId) {
+      throw new Error(`Pipeline run ${ctx.runId} does not belong to user ${ctx.userId}`)
+    }
+
+    await db
+      .update(schema.pipelineRuns)
+      .set({ status: 'RUNNING', updatedAt: new Date() })
+      .where(eq(schema.pipelineRuns.runId, ctx.runId))
+
+    logger.info({ runId: ctx.runId, userId: ctx.userId }, 'pipeline: using existing run')
+    return ctx.runId
+  }
+
+  const payload: Record<string, unknown> = ctx.uploadId ? { uploadId: ctx.uploadId } : { clientData: ctx.clientData ?? {} }
   const [run] = await db
     .insert(schema.pipelineRuns)
     .values({
       clientId: ctx.userId,
       status: 'RUNNING',
       stage: 'INTAKE',
-      payload: { uploadId: ctx.uploadId },
+      payload,
     })
     .returning({ runId: schema.pipelineRuns.runId })
 
@@ -32,7 +62,12 @@ async function createRun(ctx: PipelineContext): Promise<string> {
   return run.runId
 }
 
-async function loadHoldings(ctx: PipelineContext & { runId: string }): Promise<number> {
+async function loadHoldings(ctx: PipelineContext): Promise<number> {
+  if (!ctx.uploadId) {
+    logger.info({ runId: ctx.runId }, 'pipeline: no uploadId, skipping holdings load')
+    return 0
+  }
+
   const holdings = await db.query.portfolioHoldings.findMany({
     where: (h, { eq, and }) => and(eq(h.userId, ctx.userId), eq(h.casUploadId, ctx.uploadId)),
   })
@@ -46,7 +81,12 @@ async function loadHoldings(ctx: PipelineContext & { runId: string }): Promise<n
   return holdings.length
 }
 
-async function generatePipelineInsight(ctx: PipelineContext & { runId: string }): Promise<void> {
+async function generatePipelineInsight(ctx: PipelineContext): Promise<void> {
+  if (!ctx.uploadId) {
+    logger.info({ runId: ctx.runId }, 'pipeline: no uploadId, skipping insight generation')
+    return
+  }
+
   const insight = await generateInsight({ userId: ctx.userId, uploadId: ctx.uploadId })
   await persistInsight(insight)
 
@@ -84,11 +124,11 @@ export async function handlePipelineStart(
   event: { data: PipelineJobPayloadMap[typeof PipelineJobType.PIPELINE_START] },
   step: PipelineStep,
 ): Promise<{ runId: string; status: string }> {
-  const { userId, uploadId } = event.data
+  const { userId, uploadId, runId: existingRunId, clientData } = event.data
   let runId: string | undefined
 
   try {
-    runId = await step.run('intake', async () => createRun({ userId, uploadId }))
+    runId = await step.run('intake', async () => intakeRun({ userId, uploadId, runId: existingRunId, clientData }))
     await step.run('load-holdings', async () => loadHoldings({ userId, uploadId, runId: runId! }))
     await step.run('generate-insight', async () => generatePipelineInsight({ userId, uploadId, runId: runId! }))
     await step.run('finalize', async () => finalizeRun(runId!))

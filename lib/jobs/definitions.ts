@@ -45,7 +45,9 @@ export const PipelineJobType = {
 
 export const PipelineStartPayloadSchema = z.object({
   userId: z.string().uuid(),
-  uploadId: z.string().uuid(),
+  uploadId: z.string().uuid().optional(),
+  runId: z.string().uuid().optional(),
+  clientData: z.record(z.string(), z.unknown()).optional(),
 })
 
 export const pipelinePayloadSchemas = {
