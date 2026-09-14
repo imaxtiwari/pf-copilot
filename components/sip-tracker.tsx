@@ -48,98 +48,67 @@ export function SipTracker({ data }: SIPAdherenceReportProps) {
     projectionDetails
   } = data
 
-  // Color mapping based on adherence score
-  const getScoreColorClass = (score: number) => {
-    if (score >= 80) return 'text-emerald-600 border-emerald-100 bg-emerald-50/50'
-    if (score >= 50) return 'text-amber-600 border-amber-100 bg-amber-50/50'
-    return 'text-rose-600 border-rose-100 bg-rose-50/50'
-  };
-
-  const getScoreTextClass = (score: number) => {
-    if (score >= 80) return 'text-emerald-600'
-    if (score >= 50) return 'text-amber-500'
-    return 'text-rose-600'
-  };
-
-  // Status badge colors
-  const statusBadges = {
-    ON_TRACK: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    UNDER_INVESTING: 'bg-amber-50 text-amber-700 border-amber-200',
-    OVER_INVESTING: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-    NOT_STARTED: 'bg-rose-50 text-rose-700 border-rose-200',
-    UNDETECTED: 'bg-slate-50 text-slate-700 border-slate-200'
-  };
-
   const statusLabels = {
-    ON_TRACK: 'On Track',
-    UNDER_INVESTING: 'Under Investing',
-    OVER_INVESTING: 'Over Investing',
+    ON_TRACK: 'Matches target',
+    UNDER_INVESTING: 'Below target',
+    OVER_INVESTING: 'Above target',
     NOT_STARTED: 'Not Started',
     UNDETECTED: 'Undetected'
   };
 
-  // Urgency colors for alert cards
-  const alertUrgencyColors = {
-    HIGH: 'border-l-4 border-rose-500 bg-rose-50/40 text-rose-900 border-slate-100',
-    MEDIUM: 'border-l-4 border-amber-500 bg-amber-50/40 text-amber-900 border-slate-100',
-    LOW: 'border-l-4 border-emerald-500 bg-emerald-50/40 text-emerald-900 border-slate-100'
-  };
-
-  const alertUrgencyBadges = {
-    HIGH: 'bg-rose-100 text-rose-800',
-    MEDIUM: 'bg-amber-100 text-amber-800',
-    LOW: 'bg-emerald-100 text-emerald-800'
-  };
-
   return (
-    <div className="rounded-2xl border border-slate-100 bg-white/70 p-6 shadow-sm backdrop-blur-md">
+    <div className="rounded-2xl border border-hairline bg-surface p-6">
       {/* Top Section: Header & Overall Score */}
-      <div className="flex flex-col justify-between gap-6 border-b border-slate-100 pb-5 md:flex-row md:items-center">
+      <div className="flex flex-col justify-between gap-6 border-b border-hairline pb-5 md:flex-row md:items-center">
         <div>
-          <h3 className="text-lg font-bold tracking-tight text-slate-900">SIP Adherence Tracker</h3>
-          <p className="text-sm text-slate-500">Monitoring monthly investment goals across CAS uploads</p>
+          <h3 className="text-lg font-bold tracking-tight text-primary">SIP Adherence Tracker</h3>
+          <p className="text-sm text-secondary">Monitoring monthly investment goals across CAS uploads</p>
         </div>
-        <div className={`flex items-center gap-4 rounded-xl border px-4 py-2.5 ${getScoreColorClass(overallAdherenceScore)}`}>
+        <div className="flex items-center gap-4 rounded-xl border border-hairline bg-subtle px-4 py-2.5">
           <div className="text-center">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-slate-400">Adherence Score</span>
-            <span className={`text-3xl font-extrabold tracking-tight ${getScoreTextClass(overallAdherenceScore)}`}>
+            <span className="block text-sm font-semibold uppercase tracking-wider text-secondary">Adherence Score</span>
+            <span className="text-3xl font-semibold tabular-nums text-primary">
               {overallAdherenceScore}%
             </span>
           </div>
         </div>
       </div>
 
+      <p className="mt-4 text-sm text-secondary">Educational scenario only, not investment advice. Targets and projections are supplied assumptions, not forecasts or guarantees. — means no contribution was detected, not a confirmed zero.</p>
+
       {/* Grid: Funds Table + Projections/Alerts */}
       <div className="mt-6 grid gap-6 lg:grid-cols-12">
         
         {/* Left Column: Funds Status (7 cols) */}
-        <div className="lg:col-span-7">
-          <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Investment Breakdown</h4>
-          <div className="overflow-hidden rounded-xl border border-slate-100 bg-white/50">
-            <div className="overflow-x-auto">
-              <table className="min-w-full divide-y divide-slate-100">
-                <thead className="bg-slate-50/70 text-left text-xs font-semibold text-slate-500">
+        <div className="min-w-0 lg:col-span-7">
+          <h4 className="text-sm font-bold uppercase tracking-wider text-secondary mb-3">Investment Breakdown</h4>
+          {adherenceByFund.length === 0 && <p className="mb-3 text-sm">No SIP contribution data available.</p>}
+          <div className="overflow-hidden rounded-xl border border-hairline bg-surface">
+            <div className="overflow-x-auto" role="region" aria-label="SIP contributions" tabIndex={0}>
+              <table className="w-full min-w-[560px] divide-y divide-hairline text-sm tabular-nums">
+                <caption className="sr-only">SIP targets and detected contributions</caption>
+                <thead className="bg-subtle text-left text-sm font-semibold text-secondary">
                   <tr>
-                    <th className="px-4 py-3">Mutual Fund Scheme</th>
-                    <th className="px-4 py-3 text-right">Target SIP</th>
-                    <th className="px-4 py-3 text-right">Detected</th>
-                    <th className="px-4 py-3 text-center">Status</th>
+                    <th scope="col" className="px-4 py-3">Mutual Fund Scheme</th>
+                    <th scope="col" className="px-4 py-3 text-right">Target SIP</th>
+                    <th scope="col" className="px-4 py-3 text-right">Detected</th>
+                    <th scope="col" className="px-4 py-3 text-center">Status</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
+                <tbody className="divide-y divide-hairline text-sm text-primary">
                   {adherenceByFund.map((fund, idx) => (
-                    <tr key={idx} className="hover:bg-slate-50/50 transition-colors">
-                      <td className="px-4 py-3.5 font-medium text-slate-800 max-w-[240px] truncate" title={fund.schemeName}>
+                    <tr key={idx} className="hover:bg-subtle transition-colors">
+                      <th scope="row" className="min-w-48 max-w-sm break-words px-4 py-3.5 text-left font-medium text-primary">
                         {fund.schemeName}
-                      </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-slate-900">
+                      </th>
+                      <td className="px-4 py-3.5 text-right tabular-nums text-primary">
                         ₹{fund.recommended.toLocaleString('en-IN')}
                       </td>
-                      <td className="px-4 py-3.5 text-right font-mono text-slate-900">
+                      <td className="px-4 py-3.5 text-right tabular-nums text-primary">
                         {fund.status === 'UNDETECTED' ? '—' : `₹${fund.actual.toLocaleString('en-IN')}`}
                       </td>
                       <td className="px-4 py-3.5 text-center">
-                        <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium ${statusBadges[fund.status]}`}>
+                        <span className="inline-flex items-center rounded border border-hairline bg-subtle px-2 py-1 text-sm font-medium text-secondary">
                           {statusLabels[fund.status]}
                         </span>
                       </td>
@@ -156,48 +125,49 @@ export function SipTracker({ data }: SIPAdherenceReportProps) {
           
           {/* Projection Callout */}
           {monthlyShortfall > 0 && (
-            <div className="rounded-xl border border-rose-100 bg-gradient-to-br from-rose-50/50 to-white p-5 shadow-sm">
-              <span className="inline-flex items-center rounded-full bg-rose-100 px-2 py-0.5 text-xs font-semibold text-rose-800">
-                ⚠️ Corpus Risk Warning
+            <div className="rounded-xl border border-hairline bg-subtle p-5">
+              <span className="inline-flex items-center rounded-full bg-subtle px-2 py-0.5 text-sm font-semibold text-primary">
+                Illustrative corpus difference
               </span>
-              <p className="mt-3 text-sm text-slate-700 leading-relaxed">
-                At your current investment pace, your <span className="font-bold text-slate-900">{projectionDetails.goalName}</span> corpus will be{' '}
-                <span className="font-bold text-rose-600">₹{projectedCorpusImpact.toLocaleString('en-IN')}</span> short by{' '}
-                <span className="font-bold text-slate-900">{projectionDetails.targetYear}</span>.
+              <p className="mt-3 text-sm text-primary leading-relaxed">
+                At your current investment pace, your <span className="font-bold text-primary">{projectionDetails.goalName}</span> scenario shows a projected difference of{' '}
+                <span className="font-bold text-secondary">₹{projectedCorpusImpact.toLocaleString('en-IN')}</span> for{' '}
+                <span className="font-bold text-primary">{projectionDetails.targetYear}</span>.
               </p>
-              <div className="mt-4 border-t border-rose-100/50 pt-3">
-                <p className="text-xs text-slate-500 font-medium">
-                  💡 Action Step: Increasing your monthly SIP by <span className="font-semibold text-slate-800">₹{monthlyShortfall.toLocaleString('en-IN')}</span> closes this gap.
+              <div className="mt-4 border-t border-hairline pt-3">
+                <p className="text-sm text-secondary font-medium">
+                  Reported monthly shortfall: <span className="font-semibold text-primary">₹{monthlyShortfall.toLocaleString('en-IN')}</span>. This estimate depends on scenario assumptions and is not a guaranteed outcome.
                 </p>
               </div>
             </div>
           )}
 
           {monthlyShortfall === 0 && (
-            <div className="rounded-xl border border-emerald-100 bg-gradient-to-br from-emerald-50/30 to-white p-5 shadow-sm">
-              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
-                🎉 Goal On Track
+            <div className="rounded-xl border border-hairline bg-subtle p-5">
+              <span className="inline-flex items-center rounded-full bg-subtle px-2 py-0.5 text-sm font-semibold text-primary">
+                No reported monthly shortfall
               </span>
-              <p className="mt-3 text-sm text-slate-700 leading-relaxed">
-                Excellent! You are meeting 100% of your recommended SIP targets. You remain fully on course to hit your{' '}
-                <span className="font-bold text-slate-900">{projectionDetails.goalName}</span> targets by{' '}
-                <span className="font-bold text-slate-900">{projectionDetails.targetYear}</span>.
+              <p className="mt-3 text-sm text-primary leading-relaxed">
+                The supplied report records no monthly shortfall for{' '}
+                <span className="font-bold text-primary">{projectionDetails.goalName}</span> scenario for{' '}
+                <span className="font-bold text-primary">{projectionDetails.targetYear}</span>.
               </p>
             </div>
           )}
 
           {/* Alerts Section */}
           <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Required Actions</h4>
+            <h4 className="text-sm font-bold uppercase tracking-wider text-secondary mb-3">Report observations</h4>
+            {alerts.length === 0 && <p className="text-sm">No report observations.</p>}
             <div className="flex flex-col gap-2.5">
               {alerts.map((alert, idx) => (
-                <div key={idx} className={`rounded-lg border p-3.5 shadow-sm ${alertUrgencyColors[alert.urgency]}`}>
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="text-xs font-semibold leading-relaxed text-slate-800">
+                <div key={idx} className="rounded-lg border border-hairline bg-subtle p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <p className="text-sm font-semibold leading-relaxed text-primary">
                       {alert.message}
                     </p>
-                    <span className={`inline-flex items-center rounded px-1.5 py-0.5 text-[9px] font-bold tracking-wider uppercase ${alertUrgencyBadges[alert.urgency]}`}>
-                      {alert.urgency}
+                    <span className="shrink-0 text-sm text-secondary">
+                      Source priority: {alert.urgency}
                     </span>
                   </div>
                 </div>

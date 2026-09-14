@@ -19,7 +19,9 @@ import { buildPortfolioWorkspaceState } from '@/lib/portfolio/workspace-state'
 import { AgentActivityPanel } from '@/components/agent-activity-panel'
 import type { UserProfileInput } from '@/lib/inflation/compute'
 import type { InflationConfidence } from '@/lib/validation/schemas'
-import { isStale, formatAge, DEFAULT_FACTSHEET_FRESHNESS_DAYS } from '@/lib/freshness'
+import { isStale } from '@/lib/freshness'
+import { PageHeader } from '@/components/ui/page-header'
+import { StatusMessage } from '@/components/ui/status-message'
 
 // ── page ──────────────────────────────────────────────────────────────────────
 
@@ -49,18 +51,16 @@ export default async function PortfolioPage() {
   // ── empty state ─────────────────────────────────────────────────────────────
   if (holdingRows.length === 0) {
     return (
-      <main className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <div className="text-4xl">📂</div>
-        <h1 className="mt-4 text-2xl font-bold tracking-tight text-gray-900">
-          No holdings yet
-        </h1>
-        <p className="mt-2 text-gray-500">Upload your CAS to see your portfolio.</p>
-        <Link
-          href="/portfolio/upload"
-          className="mt-6 inline-block rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white hover:bg-indigo-700"
-        >
-          Upload CAS PDF →
-        </Link>
+      <main className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <PageHeader title="Portfolio" subtitle="Your holdings, in perspective." />
+        <StatusMessage tone="info" title="No holdings yet">
+          <p>No mutual-fund holdings have been imported. Upload your CAS to see your portfolio.</p>
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Link href="/portfolio/upload" className="inline-flex min-h-11 items-center rounded-lg bg-forest px-4 py-2 font-semibold text-[var(--forest-contrast)]">Upload CAS PDF →</Link>
+            <Link href="/portfolio/equity" className="inline-flex min-h-11 items-center px-3 py-2 underline">Equity →</Link>
+          </div>
+        </StatusMessage>
+        <p className="mt-6 text-sm">PF Copilot · Educational tool · Not investment advice</p>
       </main>
     )
   }
@@ -154,11 +154,12 @@ export default async function PortfolioPage() {
 
   // ── latest insight card ─────────────────────────────────────────────────────
   let insight: Awaited<ReturnType<typeof getLatestInsight>> = null
+  let insightFailed = false
   if (holdingRows.length > 0) {
     try {
       insight = await getLatestInsight(userId)
     } catch {
-      insight = null
+      insightFailed = true
     }
   }
 
@@ -211,7 +212,7 @@ export default async function PortfolioPage() {
   try {
     allocation = await getAllocationForUser(userId)
   } catch {
-    // leave allocation empty on error
+    // Preserve the failure state; never present this fallback as zero exposure.
   }
 
   const age = profile?.age ?? null
@@ -251,48 +252,43 @@ export default async function PortfolioPage() {
     insight: insight ? { title: insight.title, template: insight.template } : null,
   })
 
-  return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
-      {/* Compact AI Workspace summary */}
-      <div className="mb-6" data-testid="portfolio-workspace-panel">
-        <AgentActivityPanel state={workspaceState} expanded={false} />
-      </div>
+  // The shared workspace contract has no error status. Keep unavailable evidence
+  // explicit rather than presenting fallback allocation values as completed analysis.
+  if (!allocation.ok || insightFailed) {
+    workspaceState.agents = workspaceState.agents.map((agent) => {
+      if ((!allocation.ok && agent.name === 'Risk Analyst') || agent.name === 'Copilot') {
+        return { ...agent, status: 'idle', currentTask: 'Some portfolio data is unavailable', evidence: [], progress: undefined, nextStep: 'Reload portfolio to retry unavailable data' }
+      }
+      return agent
+    })
+    workspaceState.activity = []
+    workspaceState.summary = 'Portfolio partially available; see the data notices above.'
+  }
 
+  return (
+    <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:space-y-8 lg:px-8">
       {/* Header row */}
-      <div className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
+      <PageHeader title="Portfolio" subtitle="Your holdings, in perspective.">
+        <div className="flex flex-wrap gap-2 text-sm">
+          <Link href="/portfolio/upload" className="inline-flex min-h-11 items-center rounded-lg border border-control bg-surface px-4 py-2 font-semibold hover:bg-subtle">Update CAS</Link>
+          <Link href="/portfolio/equity" className="inline-flex min-h-11 items-center px-3 py-2 underline">Equity →</Link>
+        </div>
+      </PageHeader>
+
+      <section aria-label="Portfolio overview" className="flex flex-wrap items-end justify-between gap-4 border-b border-hairline pb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900">Portfolio</h1>
-          <p className="text-sm text-gray-500">
-            {holdingRows.length} holding{holdingRows.length !== 1 ? 's' : ''} ·{' '}
-            Total{' '}
-            <span className="font-semibold text-gray-800">
-              ₹{result.portfolio.total_value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-            </span>
-          </p>
+          <p className="text-sm">Total mutual-fund value</p>
+          <p className="mt-1 break-words text-3xl font-semibold tabular-nums text-primary sm:text-4xl">₹{result.portfolio.total_value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}</p>
         </div>
-        <div className="flex items-center gap-3 text-sm text-gray-500">
-          <span>
-            Personal inflation:{' '}
-            <span className="font-semibold text-orange-600">
-              {(inflationRate * 100).toFixed(2)}%
-            </span>
-            {inflationConfidence === 'low' && (
-              <span className="ml-1 text-xs text-gray-400">(est.)</span>
-            )}
-          </span>
-          <Link href="/portfolio/upload" className="text-indigo-600 underline-offset-2 hover:underline">
-            Update CAS
-          </Link>
-          <Link href="/portfolio/equity" className="text-indigo-600 underline-offset-2 hover:underline">
-            Equity →
-          </Link>
-        </div>
-      </div>
+        <p className="text-sm tabular-nums">{holdingRows.length} holding{holdingRows.length !== 1 ? 's' : ''} · Based on imported CAS data</p>
+      </section>
+
+      <RealVsNominal portfolio={result.portfolio} perHolding={result.per_holding} inflationConfidence={inflationConfidence} />
 
       {/* Freshness warning */}
       {staleSchemes.length > 0 && (
         <div
-          className="mb-6 rounded border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800"
+          className="mb-6 rounded border border-hairline bg-warning px-4 py-3 text-sm text-warning"
           data-testid="freshness-warning"
         >
           <strong>Data freshness:</strong>{' '}
@@ -306,49 +302,52 @@ export default async function PortfolioPage() {
         </div>
       )}
 
+      {insightFailed && (
+        <StatusMessage tone="error" title="Portfolio insight unavailable">
+          Holdings and returns are still shown. <a href="/portfolio" className="inline-flex min-h-11 items-center underline">Reload portfolio to retry</a>.
+        </StatusMessage>
+      )}
+      {!insight && !insightFailed && <p className="text-sm">No portfolio insight is available yet.</p>}
       {insight && (
         <section
-          className="mb-6 rounded-xl border-l-4 border-indigo-500 bg-white p-4 shadow-sm"
+          className="mb-6 rounded-xl border-l-4 border-forest bg-surface p-4 sm:p-6"
           aria-label="Portfolio insight"
           data-testid="insight-card"
         >
-          <div className="mb-2 flex items-center gap-2">
-            <span className="text-lg">💡</span>
-            <h2 className="text-base font-semibold text-gray-900">{insight.title}</h2>
-            <span className="ml-auto rounded bg-gray-100 px-2 py-0.5 text-[10px] uppercase tracking-wide text-gray-500">
+          <div className="mb-2 flex flex-wrap items-baseline gap-2">
+            <span className="text-sm text-secondary">Source note</span>
+            <h2 className="w-full break-words text-2xl font-semibold text-primary">{insight.title}</h2>
+            <span className="ml-auto rounded bg-subtle px-2 py-0.5 text-xs uppercase tracking-wide text-secondary">
               Insight
             </span>
           </div>
-          <p className="text-sm leading-relaxed text-gray-700">{insight.body}</p>
-          <p className="mt-2 text-xs text-gray-400">
+          <p className="text-sm leading-relaxed text-primary">{insight.body}</p>
+          <p className="mt-2 text-sm text-secondary">
             This insight is generated from your CAS data for educational purposes only. It is not
             investment advice.
           </p>
         </section>
       )}
 
-      {/* Big callout */}
-      <div className="mb-6">
-        <RealVsNominal portfolio={result.portfolio} perHolding={result.per_holding} inflationConfidence={inflationConfidence} />
-      </div>
-
       {/* Timeline section */}
-      <section className="mb-6 rounded-xl border bg-white p-4 shadow-sm">
+      <section className="mb-6 rounded-xl border border-hairline bg-surface p-4 sm:p-6">
         <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
-          <h2 className="text-base font-semibold text-gray-800">Portfolio journey</h2>
-          <div className="flex flex-wrap gap-3 text-xs text-gray-500">
+          <h2 className="text-2xl font-semibold text-primary">Portfolio journey</h2>
+          <div className="flex flex-wrap gap-3 text-sm text-secondary">
+            {xirr === null && <span>XIRR: — (insufficient history)</span>}
             {xirr !== null && (
               <span>
                 XIRR:{' '}
-                <span className={`font-semibold ${xirr >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                <span className="font-semibold tabular-nums text-primary">
                   {(xirr * 100).toFixed(2)}%
                 </span>
               </span>
             )}
+            {latestRolling1y === null && <span>Latest real return: — (unavailable)</span>}
             {latestRolling1y !== null && (
               <span>
                 Latest real return:{' '}
-                <span className={`font-semibold ${latestRolling1y >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                <span className="font-semibold tabular-nums text-primary">
                   {(latestRolling1y * 100).toFixed(2)}%
                 </span>
               </span>
@@ -360,45 +359,51 @@ export default async function PortfolioPage() {
       </section>
 
       {/* Allocation section */}
-      {allocation.ok && allocation.data.totalValue > 0 && (
-        <section className="mb-6 rounded-xl border bg-white p-4 shadow-sm">
+      {!allocation.ok && (
+        <StatusMessage tone="error" title="Allocation unavailable">
+          Category weights and concentration could not be loaded. This is not zero exposure. <a href="/portfolio" className="inline-flex min-h-11 items-center underline">Reload portfolio to retry</a>.
+        </StatusMessage>
+      )}
+      {allocation.ok && (
+        <section className="mb-6 rounded-xl border border-hairline bg-surface p-4 sm:p-6">
           <div className="mb-4">
-            <h2 className="text-base font-semibold text-gray-800">Allocation by category</h2>
-            <p className="text-xs text-gray-500">
+            <h2 className="text-2xl font-semibold text-primary">Allocation by category</h2>
+            <p className="text-sm text-secondary">
               Buckets are based on AMFI categories or scheme-name keywords, not advice.
             </p>
           </div>
 
-          <div className="mb-4 rounded border border-gray-100 bg-gray-50 p-3">
+          <div className="mb-4 rounded border border-hairline bg-subtle p-3">
             <div className="mb-2 flex items-center justify-between text-sm">
-              <span className="text-gray-600">Equity exposure</span>
-              <span className="font-semibold text-gray-900">{(equityWeight * 100).toFixed(1)}%</span>
+              <span className="text-secondary">Equity exposure</span>
+              <span className="font-semibold tabular-nums text-primary">{allocation.data.totalValue > 0 ? `${(equityWeight * 100).toFixed(1)}%` : '— (zero portfolio value)'}</span>
             </div>
-            {age !== null && ageBand && (
-              <div className="relative h-3 w-full rounded-full bg-gray-200">
+            {age !== null && ageBand && allocation.data.totalValue > 0 && (
+              <div aria-hidden="true" className="relative h-3 w-full rounded-full bg-subtle">
                 <div
-                  className="absolute top-0 h-3 rounded-full bg-indigo-100"
+                  className="absolute top-0 h-3 rounded-full bg-forest-subtle"
                   style={{
                     left: `${equityBand.min * 100}%`,
                     width: `${(equityBand.max - equityBand.min) * 100}%`,
                   }}
                 />
                 <div
-                  className="absolute top-0 h-3 w-1 rounded-full bg-indigo-600"
+                  className="absolute top-0 h-3 w-1 rounded-full bg-forest"
                   style={{
                     left: `${Math.min(Math.max(equityWeight * 100, 0), 100)}%`,
                   }}
                 />
               </div>
             )}
-            {age === null && <p className="text-xs text-gray-500">Share your age to see a reference band.</p>}
+            {age === null && <p className="text-sm text-secondary">Share your age to see a reference band.</p>}
           </div>
 
           <div className="mb-4">
-            <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+            <h3 className="mb-1 text-sm font-semibold uppercase tracking-wide text-secondary">
               {ageBand.label}
             </h3>
-            <p className="text-sm text-gray-600">{ageBand.description}</p>
+            <p className="text-sm text-secondary">{ageBand.description}</p>
+            {age !== null && <p className="mt-1 text-sm tabular-nums text-secondary">Reference equity band: {(equityBand.min * 100).toFixed(0)}–{(equityBand.max * 100).toFixed(0)}%. Descriptive context, not a target allocation.</p>}
           </div>
 
           <div className="mb-6">
@@ -409,7 +414,7 @@ export default async function PortfolioPage() {
           </div>
 
           <div>
-            <h3 className="mb-3 text-sm font-semibold text-gray-800">Top holdings</h3>
+            <h3 className="mb-3 text-sm font-semibold text-primary">Top holdings</h3>
             <PortfolioConcentration
               holdings={allocation.data.topHoldings}
               totalValue={allocation.data.totalValue}
@@ -417,14 +422,14 @@ export default async function PortfolioPage() {
           </div>
 
           {allocation.data.unknownWeight > 0.1 && (
-            <p className="mt-4 text-xs text-gray-500">
+            <p className="mt-4 text-sm text-secondary">
               {((allocation.data.unknownWeight) * 100).toFixed(1)}% of your portfolio is in categories we
               could not clearly classify yet. Review the holdings list or update your CAS after
               syncing the latest AMFI master.
             </p>
           )}
 
-          <div className="mt-4 rounded border border-blue-100 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+          <div className="mt-4 rounded border border-hairline bg-subtle px-3 py-2 text-sm text-secondary">
             This is a descriptive view of what you already hold. It is not guidance to add, exit,
             or change any fund.
           </div>
@@ -433,13 +438,13 @@ export default async function PortfolioPage() {
 
       {/* Holdings table */}
       <div className="mb-4">
-        <h2 className="mb-3 text-base font-semibold text-gray-800">Holdings breakdown</h2>
+        <h2 className="mb-3 text-2xl font-semibold text-primary">Holdings breakdown</h2>
         <PortfolioTable perHolding={result.per_holding} />
       </div>
 
       {/* Missing data note */}
       {missingCount > 0 && (
-        <p className="mb-6 text-xs text-gray-400">
+        <p className="mb-6 text-sm text-secondary">
           &quot;—&quot; means no factsheet returns data is available for that holding.{' '}
           {missingCount === holdingRows.length
             ? 'Run the factsheet ingestion script to populate return data.'
@@ -447,9 +452,15 @@ export default async function PortfolioPage() {
         </p>
       )}
 
+      {/* Compact AI Workspace summary remains secondary to portfolio evidence. */}
+      <section aria-label="Portfolio analysis workspace" data-testid="portfolio-workspace-panel">
+        <h2 className="mb-3 text-2xl">Analysis workspace</h2>
+        <AgentActivityPanel state={workspaceState} expanded={false} />
+      </section>
+
       {/* Disclaimer */}
       <div className="mb-6">
-        <div className="rounded border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
+        <div className="rounded border border-hairline bg-warning px-4 py-3 text-sm text-warning">
           <strong>Educational estimates only.</strong> These figures are based on your CAS and AMFI
           factsheet data. Returns shown are 1-year trailing from the most recent factsheet — not
           your personal cost-basis return. Talk to your advisor before transacting.
@@ -458,7 +469,7 @@ export default async function PortfolioPage() {
 
       {/* Onboarding nudge if low confidence */}
       {inflationConfidence === 'low' && (
-        <div className="mb-6 rounded border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-800">
+        <div className="mb-6 rounded border border-hairline bg-subtle px-4 py-3 text-sm text-secondary">
           Your inflation estimate is based on default assumptions.{' '}
           <Link href="/onboarding" className="font-semibold underline underline-offset-2">
             Complete onboarding →
@@ -467,7 +478,7 @@ export default async function PortfolioPage() {
         </div>
       )}
 
-      <p className="text-center text-xs text-gray-400">
+      <p className="text-center text-sm text-secondary">
         PF Copilot · Educational tool · Not investment advice
       </p>
     </main>

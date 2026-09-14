@@ -2,6 +2,41 @@
 
 @layer base {
     :root {
+        /* Financial Fieldbook — warm neutral editorial palette */
+        --canvas: #F5F3EE;
+        --surface: #FFFEFA;
+        --subtle-surface: #ECEFE8;
+        --primary-ink: #202B25;
+        --secondary-ink: #536158;
+        --hairline: #D7DED4;
+        --control-border: #78867B;
+        --forest: #245B45;
+        --forest-contrast: #FFFFFF;
+        --forest-subtle: #E6F0EA;
+        --warning-ink: #805018;
+        --warning-surface: #FDF3E3;
+        --error-ink: #A33335;
+        --error-surface: #FCEEED;
+        --info-ink: #1E4A5C;
+        --info-surface: #E8F4F8;
+
+        /* Muted categorical chart palette; names and values always accompany color. */
+        --chart-forest: #245B45;
+        --chart-slate: #567487;
+        --chart-ochre: #997329;
+        --chart-plum: #80667F;
+        --chart-olive: #697846;
+        --chart-clay: #AA7059;
+        --chart-steel: #647582;
+        --chart-teal: #40817A;
+        --chart-stone: #8C8172;
+        --chart-ash: #AAAFA4;
+
+        /* Typography */
+        --font-editorial: Charter, "Bitstream Charter", Georgia, "Noto Serif Devanagari", serif;
+        --font-ui: Optima, Candara, "Segoe UI", "Noto Sans Devanagari", system-ui, sans-serif;
+        --font-mono: SFMono-Regular, Consolas, "Liberation Mono", "Noto Sans Mono", monospace;
+
         /* Spacing scale */
         --space-1: 0.25rem;
         --space-2: 0.5rem;
@@ -26,17 +61,240 @@
         --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
         --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
         --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+        /* Motion */
+        --duration-fast: 120ms;
+        --duration-base: 160ms;
+        --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
 
-    @media (prefers-reduced-motion: reduce) {
-
-        *,
-        *::before,
-        *::after {
-            animation-duration: 0.01ms !important;
-            animation-iteration-count: 1 !important;
-            transition-duration: 0.01ms !important;
-            scroll-behavior: auto !important;
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --canvas: #141A18;
+            --surface: #1C2420;
+            --subtle-surface: #26312B;
+            --primary-ink: #EEF1E9;
+            --secondary-ink: #B6C0B7;
+            --hairline: #3D4B42;
+            --control-border: #829387;
+            --forest: #A5D5B6;
+            --forest-contrast: #141A18;
+            --forest-subtle: #1F3A2E;
+            --warning-ink: #E4BC7B;
+            --warning-surface: #3A2E1A;
+            --error-ink: #F0A5A3;
+            --error-surface: #3A1F1F;
+            --info-ink: #8ECAE6;
+            --info-surface: #142E38;
+            --chart-forest: #A5D5B6;
+            --chart-slate: #92B5CB;
+            --chart-ochre: #D6B36B;
+            --chart-plum: #BA9DBB;
+            --chart-olive: #ADBD83;
+            --chart-clay: #D79F88;
+            --chart-steel: #A4B2BD;
+            --chart-teal: #7DBEB5;
+            --chart-stone: #BCAF9C;
+            --chart-ash: #768378;
         }
+    }
+
+    html {
+        color-scheme: light dark;
+    }
+
+    body {
+        background-color: var(--canvas);
+        color: var(--primary-ink);
+        font-family: var(--font-ui);
+        font-size: 16px;
+        line-height: 1.6;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+        font-family: var(--font-editorial);
+        font-weight: 600;
+        line-height: 1.2;
+        color: var(--primary-ink);
+    }
+
+    h1 {
+        font-size: clamp(1.875rem, 4vw + 0.5rem, 2.5rem);
+    }
+
+    h2 {
+        font-size: clamp(1.5rem, 2.5vw + 0.5rem, 1.75rem);
+    }
+
+    h3 {
+        font-size: clamp(1.125rem, 1.5vw + 0.5rem, 1.25rem);
+    }
+
+    h4 {
+        font-size: 1rem;
+    }
+
+    p {
+        color: var(--secondary-ink);
+    }
+
+    a {
+        color: var(--forest);
+        text-underline-offset: 0.15em;
+    }
+
+    a:hover {
+        text-decoration-thickness: 2px;
+    }
+
+    :focus-visible {
+        outline: 2px solid var(--forest);
+        outline-offset: 2px;
+        border-radius: var(--radius-sm);
+    }
+
+    button,
+    input,
+    select,
+    textarea {
+        font-family: inherit;
+    }
+
+    code,
+    pre,
+    kbd {
+        font-family: var(--font-mono);
+    }
+
+    /* Numeric tabular discipline */
+    .tabular-nums {
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Screen-reader only */
+    .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border-width: 0;
+    }
+
+    /* Skip link */
+    .skip-link {
+        position: absolute;
+        top: -100%;
+        left: var(--space-4);
+        z-index: 100;
+        padding: var(--space-2) var(--space-4);
+        background: var(--surface);
+        color: var(--forest);
+        border: 1px solid var(--hairline);
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-md);
+        transition: top var(--duration-fast) var(--ease-out);
+    }
+
+    .skip-link:focus {
+        top: var(--space-4);
+    }
+}
+
+@layer utilities {
+    .text-primary {
+        color: var(--primary-ink);
+    }
+
+    .text-secondary {
+        color: var(--secondary-ink);
+    }
+
+    .text-forest {
+        color: var(--forest);
+    }
+
+    .text-warning {
+        color: var(--warning-ink);
+    }
+
+    .text-error {
+        color: var(--error-ink);
+    }
+
+    .bg-canvas {
+        background-color: var(--canvas);
+    }
+
+    .bg-surface {
+        background-color: var(--surface);
+    }
+
+    .bg-subtle {
+        background-color: var(--subtle-surface);
+    }
+
+    .bg-forest {
+        background-color: var(--forest);
+    }
+
+    .bg-forest-subtle {
+        background-color: var(--forest-subtle);
+    }
+
+    .bg-warning {
+        background-color: var(--warning-surface);
+    }
+
+    .bg-error {
+        background-color: var(--error-surface);
+    }
+
+    .border-hairline {
+        border-color: var(--hairline);
+    }
+
+    .border-control {
+        border-color: var(--control-border);
+    }
+
+    .border-forest {
+        border-color: var(--forest);
+    }
+
+    .font-editorial {
+        font-family: var(--font-editorial);
+    }
+
+    .font-ui {
+        font-family: var(--font-ui);
+    }
+
+    .font-mono {
+        font-family: var(--font-mono);
+    }
+
+    .shadow-floating {
+        box-shadow: var(--shadow-lg);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
     }
 }

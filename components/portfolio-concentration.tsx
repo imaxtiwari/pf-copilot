@@ -20,7 +20,7 @@ export function PortfolioConcentration({
 }) {
     if (holdings.length === 0) {
         return (
-            <div className="rounded border bg-gray-50 px-4 py-6 text-center text-sm text-gray-500">
+            <div className="rounded border border-hairline bg-subtle px-4 py-6 text-center text-sm text-secondary">
                 No holdings to show.
             </div>
         )
@@ -32,7 +32,9 @@ export function PortfolioConcentration({
             : 0
 
     let observation = ''
-    if (top5Weight >= 0.8) {
+    if (totalValue === 0) {
+        observation = 'Total portfolio value is zero; concentration weights are not meaningful.'
+    } else if (top5Weight >= 0.8) {
         observation = 'Your top 5 holdings make up most of this portfolio.'
     } else if (top5Weight >= 0.5) {
         observation = 'Your top 5 holdings account for about half the portfolio.'
@@ -42,36 +44,37 @@ export function PortfolioConcentration({
 
     return (
         <div>
-            <p className="mb-3 text-sm text-gray-600">{observation}</p>
-            <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
+            <p className="mb-3 text-sm text-secondary">{observation}</p>
+            <div className="overflow-hidden rounded-xl border border-hairline bg-surface">
+                <div className="overflow-x-auto" role="region" aria-label="Holding concentration by category" tabIndex={0}>
+                    <table className="w-full min-w-[640px] text-sm tabular-nums">
+          <caption className="sr-only">Holding concentration by category</caption>
                         <thead>
-                            <tr className="border-b bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-                                <th className="px-4 py-3">Holding</th>
-                                <th className="px-4 py-3">Bucket</th>
-                                <th className="px-4 py-3 text-right">Value</th>
-                                <th className="px-4 py-3 text-right">Weight</th>
+                            <tr className="border-b border-hairline bg-subtle text-left text-sm font-semibold uppercase tracking-wide text-secondary">
+                                <th scope="col" className="px-4 py-3">Holding</th>
+                                <th scope="col" className="px-4 py-3">Bucket</th>
+                                <th scope="col" className="px-4 py-3 text-right">Value</th>
+                                <th scope="col" className="px-4 py-3 text-right">Weight</th>
                             </tr>
                         </thead>
-                        <tbody className="divide-y divide-gray-100">
+                        <tbody className="divide-y divide-hairline">
                             {holdings.map((h, i) => {
                                 const weight =
                                     totalValue > 0 ? (h.marketValue / totalValue) * 100 : 0
                                 return (
-                                    <tr key={i} className="hover:bg-gray-50">
-                                        <td className="max-w-xs px-4 py-3">
-                                            <span className="line-clamp-2 font-medium leading-snug text-gray-900">
+                                    <tr key={i} className="hover:bg-subtle">
+                                        <th scope="row" className="min-w-48 max-w-sm break-words px-4 py-3 text-left font-normal">
+                                            <span className="font-medium leading-snug text-primary">
                                                 {h.schemeName}
                                             </span>
-                                        </td>
-                                        <td className="px-4 py-3 text-xs text-gray-600">
+                                        </th>
+                                        <td className="px-4 py-3 text-sm text-secondary">
                                             {h.bucket}
                                         </td>
-                                        <td className="px-4 py-3 text-right tabular-nums text-gray-700">
+                                        <td className="px-4 py-3 text-right tabular-nums text-primary">
                                             {fmtInr(h.marketValue)}
                                         </td>
-                                        <td className="px-4 py-3 text-right tabular-nums text-gray-700">
+                                        <td className="px-4 py-3 text-right tabular-nums text-primary">
                                             {weight.toFixed(1)}%
                                         </td>
                                     </tr>

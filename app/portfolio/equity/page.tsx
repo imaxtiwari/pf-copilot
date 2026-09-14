@@ -1,7 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState, type ChangeEvent } from 'react'
+import { useEffect, useState, useRef } from 'react'
+import { PageHeader } from '@/components/ui/page-header'
+import { StatusMessage } from '@/components/ui/status-message'
+import { LoadingIndicator } from '@/components/ui/loading-indicator'
+import {
+    StatementUploadControl,
+    SelectedFilePreview,
+    type UploadStatus,
+} from '@/components/ui/statement-upload-control'
 
 type Holding = {
     id: string
@@ -23,16 +31,25 @@ type UploadState =
 export default function EquityPage() {
     const [holdings, setHoldings] = useState<Holding[]>([])
     const [loading, setLoading] = useState(true)
+    const [loadError, setLoadError] = useState(false)
     const [upload, setUpload] = useState<UploadState>({ status: 'idle' })
+    const [selectedFile, setSelectedFile] = useState<File | null>(null)
+
+    const pendingRef = useRef(false)
 
     async function fetchHoldings() {
         setLoading(true)
+        setLoadError(false)
         try {
             const res = await fetch('/api/portfolio/equity')
             const json = await res.json()
-            if (json.ok) setHoldings(json.data.holdings)
+            if (json.ok) {
+                setHoldings(json.data.holdings)
+            } else {
+                setLoadError(true)
+            }
         } catch {
-            // ignore
+            setLoadError(true)
         } finally {
             setLoading(false)
         }
@@ -42,18 +59,10 @@ export default function EquityPage() {
         void fetchHoldings()
     }, [])
 
-    async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
-        const file = e.target.files?.[0]
-        if (!file) return
-        if (file.type !== 'application/pdf') {
-            setUpload({ status: 'error', message: 'Only PDF files are accepted.' })
-            return
-        }
-        if (file.size > 10 * 1024 * 1024) {
-            setUpload({ status: 'error', message: 'File must be under 10 MB.' })
-            return
-        }
-
+    async function handleFileSelect(file: File) {
+        if (pendingRef.current) return
+        pendingRef.current = true
+        setSelectedFile(file)
         setUpload({ status: 'uploading' })
         const form = new FormData()
         form.append('file', file)
@@ -70,128 +79,162 @@ export default function EquityPage() {
         } catch {
             setUpload({ status: 'error', message: 'Network error. Please try again.' })
         } finally {
-            if (e.target) e.target.value = ''
+            pendingRef.current = false
+            setSelectedFile(null)
         }
     }
 
+    function handleValidationError(message: string) {
+        setUpload({ status: 'error', message })
+        setSelectedFile(null)
+    }
+
     const totalValue = holdings.reduce((s, h) => s + parseFloat(h.value || '0'), 0)
+    const uploadStatus: UploadStatus = upload.status === 'uploading' ? 'uploading' : 'idle'
 
     return (
-        <main className="mx-auto max-w-4xl px-4 py-8">
-            <div className="mb-6 flex flex-col gap-1 sm:flex-row sm:items-baseline sm:justify-between">
-                <div>
-                    <h1 className="text-2xl font-bold tracking-tight text-gray-900">Equity holdings</h1>
-                    <p className="text-sm text-gray-500">
-                        {holdings.length} holding{holdings.length !== 1 ? 's' : ''} ·{' '}
-                        Total{' '}
-                        <span className="font-semibold text-gray-800">
-                            ₹{totalValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                        </span>
-                    </p>
-                </div>
-                <Link href="/portfolio" className="text-sm text-indigo-600 underline-offset-2 hover:underline">
-                    ← Mutual funds
+        <main className="mx-auto max-w-5xl px-4 py-10 md:py-14">
+            <PageHeader
+                title="Equity holdings"
+                subtitle="Import your NSDL or CDSL demat statement to see your equity holdings."
+            >
+                <Link
+                    href="/portfolio"
+                    className="inline-flex items-center rounded-lg border border-control bg-surface px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                >
+                    Mutual funds
                 </Link>
-            </div>
+            </PageHeader>
 
-            <section className="mb-8 rounded-xl border bg-white p-6 shadow-sm">
-                <h2 className="mb-1 text-base font-semibold">Upload demat statement</h2>
-                <p className="mb-4 text-sm text-gray-500">
-                    NSDL or CDSL demat account statement — PDF only, max 10 MB.
-                </p>
-                <label className="inline-block cursor-pointer rounded-lg border-2 border-dashed border-gray-300 px-6 py-4 text-sm text-gray-600 hover:border-indigo-400 hover:text-indigo-600 transition-colors">
-                    {upload.status === 'uploading' ? 'Uploading…' : 'Click to select PDF'}
-                    <input
-                        type="file"
-                        accept="application/pdf"
-                        onChange={handleFileChange}
-                        disabled={upload.status === 'uploading'}
-                        className="hidden"
-                    />
-                </label>
+            <div className="flex flex-col gap-8">
+                <StatementUploadControl
+                    id="demat-upload"
+                    label="Upload demat statement"
+                    description="NSDL or CDSL demat account statement — PDF only, max 10 MB."
+                    status={uploadStatus}
+                    pendingLabel="Processing demat statement…"
+                    errorId={upload.status === 'error' ? 'demat-upload-error' : undefined}
+                    onFileSelect={handleFileSelect}
+                    onValidationError={handleValidationError}
+                >
+                    {selectedFile && upload.status === 'uploading' && (
+                        <SelectedFilePreview name={selectedFile.name} size={selectedFile.size} />
+                    )}
 
-                {upload.status === 'success' && (
-                    <div className="mt-4 rounded bg-green-50 px-4 py-3 text-sm text-green-800">
-                        <strong>
-                            {upload.fromCache ? 'Returned from cache — ' : ''}
-                            {upload.holdingsCount} holding{upload.holdingsCount !== 1 ? 's' : ''} imported.
-                        </strong>
-                    </div>
-                )}
+                    {upload.status === 'success' && (
+                        <div role="status"><StatusMessage tone="success" title="Holdings imported" className="mt-4">
+                            <p>
+                                {upload.fromCache ? 'Returned from cache — ' : ''}
+                                {upload.holdingsCount} holding{upload.holdingsCount !== 1 ? 's' : ''} imported.
+                            </p>
+                        </StatusMessage></div>
+                    )}
 
-                {upload.status === 'error' && (
-                    <div className="mt-4 rounded bg-red-50 px-4 py-3 text-sm text-red-800">
-                        <strong>{upload.message}</strong>
-                        {Array.isArray(upload.details) && upload.details.length > 0 && (
-                            <ul className="mt-1 list-inside list-disc text-xs text-red-700">
-                                {upload.details.slice(0, 5).map((d, i) => (
-                                    <li key={i}>{String(d)}</li>
-                                ))}
-                            </ul>
+                    {upload.status === 'error' && (
+                        <StatusMessage tone="error" title="Upload failed" className="mt-4">
+                            <p id="demat-upload-error">{upload.message}</p>
+                            {Array.isArray(upload.details) && upload.details.length > 0 && (
+                                <ul className="mt-2 list-inside list-disc text-sm">
+                                    {upload.details.slice(0, 5).map((d, i) => (
+                                        <li key={i}>{String(d)}</li>
+                                    ))}
+                                </ul>
+                            )}
+                        </StatusMessage>
+                    )}
+                </StatementUploadControl>
+
+                <section aria-labelledby="equity-holdings-heading" aria-busy={loading}>
+                    <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
+                        <h2 id="equity-holdings-heading" className="font-editorial text-lg text-primary">
+                            Holdings {loading || loadError ? '' : `(${holdings.length})`}
+                        </h2>
+                        {!loading && !loadError && totalValue > 0 && (
+                            <span className="text-sm text-secondary">
+                                Total:{' '}
+                                <span className="font-semibold tabular-nums text-primary">
+                                    ₹{totalValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                                </span>
+                            </span>
                         )}
                     </div>
-                )}
-            </section>
 
-            <section>
-                <div className="mb-3 flex items-baseline justify-between">
-                    <h2 className="text-base font-semibold">
-                        Holdings {loading ? '' : `(${holdings.length})`}
-                    </h2>
-                    {totalValue > 0 && (
-                        <span className="text-sm text-gray-500">
-                            Total:{' '}
-                            <span className="font-semibold text-gray-900">
-                                ₹{totalValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-                            </span>
-                        </span>
+                    {loading ? (
+                        <LoadingIndicator label="Loading holdings…" />
+                    ) : loadError ? (
+                        <StatusMessage tone="error" title="Could not load holdings">
+                            <p>Your equity holdings could not be loaded.</p>
+                            <button
+                                type="button"
+                                onClick={fetchHoldings}
+                                className="mt-2 text-sm font-medium underline underline-offset-2 hover:no-underline"
+                            >
+                                Try again
+                            </button>
+                        </StatusMessage>
+                    ) : holdings.length === 0 ? (
+                        <div className="rounded-2xl border border-hairline bg-surface px-4 py-10 text-center">
+                            <p className="text-sm text-secondary">No equity holdings yet. Upload your demat statement PDF above.</p>
+                        </div>
+                    ) : (
+                        <div className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+                            <div className="overflow-x-auto" role="region" aria-label="Equity holdings table" tabIndex={0}>
+                                <table className="w-full min-w-[40rem] text-sm">
+                                    <caption className="sr-only">
+                                        Equity holdings with quantity, price, value, and statement date.
+                                    </caption>
+                                    <thead className="bg-subtle text-xs uppercase tracking-wide text-secondary">
+                                        <tr>
+                                            <th scope="col" className="px-4 py-3 text-left font-medium">
+                                                Company
+                                            </th>
+                                            <th scope="col" className="px-4 py-3 text-right font-medium">
+                                                Quantity
+                                            </th>
+                                            <th scope="col" className="px-4 py-3 text-right font-medium">
+                                                Price
+                                            </th>
+                                            <th scope="col" className="px-4 py-3 text-right font-medium">
+                                                Value (₹)
+                                            </th>
+                                            <th scope="col" className="px-4 py-3 text-right font-medium">
+                                                As of
+                                            </th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="divide-y divide-hairline">
+                                        {holdings.map((h) => (
+                                            <tr key={h.id} className="hover:bg-subtle/50">
+                                                <td className="px-4 py-3">
+                                                    <div className="font-medium leading-snug text-primary">{h.companyName}</div>
+                                                    <div className="text-xs text-secondary">{h.isin}</div>
+                                                </td>
+                                                <td className="px-4 py-3 text-right tabular-nums text-primary">
+                                                    {parseFloat(h.quantity).toLocaleString('en-IN')}
+                                                </td>
+                                                <td className="px-4 py-3 text-right tabular-nums text-primary">
+                                                    {parseFloat(h.price).toFixed(2)}
+                                                </td>
+                                                <td className="px-4 py-3 text-right tabular-nums font-semibold text-primary">
+                                                    {parseFloat(h.value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                                                </td>
+                                                <td className="px-4 py-3 text-right text-secondary">{h.asOfDate}</td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
                     )}
-                </div>
-
-                {loading ? (
-                    <p className="text-sm text-gray-400">Loading…</p>
-                ) : holdings.length === 0 ? (
-                    <p className="rounded-xl border bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
-                        No equity holdings yet. Upload your demat statement PDF above.
-                    </p>
-                ) : (
-                    <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
-                        <table className="w-full text-sm">
-                            <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-                                <tr>
-                                    <th className="px-4 py-2 text-left">Company</th>
-                                    <th className="px-4 py-2 text-right">Quantity</th>
-                                    <th className="px-4 py-2 text-right">Price</th>
-                                    <th className="px-4 py-2 text-right">Value (₹)</th>
-                                    <th className="px-4 py-2 text-right">As of</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                                {holdings.map((h) => (
-                                    <tr key={h.id} className="hover:bg-gray-50">
-                                        <td className="px-4 py-2">
-                                            <div className="font-medium leading-snug">{h.companyName}</div>
-                                            <div className="text-xs text-gray-400">{h.isin}</div>
-                                        </td>
-                                        <td className="px-4 py-2 text-right tabular-nums">{parseFloat(h.quantity).toLocaleString('en-IN')}</td>
-                                        <td className="px-4 py-2 text-right tabular-nums">{parseFloat(h.price).toFixed(2)}</td>
-                                        <td className="px-4 py-2 text-right tabular-nums font-semibold">
-                                            {parseFloat(h.value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                                        </td>
-                                        <td className="px-4 py-2 text-right text-gray-500">{h.asOfDate}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                )}
-            </section>
-
-            <div className="mt-6 rounded border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
-                <strong>Educational view only.</strong> These are holdings extracted from your demat statement. This page does not recommend buying, selling, or holding any stock.
+                </section>
             </div>
 
-            <p className="mt-8 text-center text-xs text-gray-400">
+            <div className="mt-8 rounded-xl border border-warning-ink/15 bg-warning-surface px-4 py-3 text-sm text-warning-ink">
+                <strong className="text-primary">Educational view only.</strong> These are holdings extracted from your demat
+                statement. This page does not recommend buying, selling, or holding any stock.
+            </div>
+
+            <p className="mt-8 text-center text-xs text-secondary">
                 PF Copilot · Educational tool · Not investment advice
             </p>
         </main>

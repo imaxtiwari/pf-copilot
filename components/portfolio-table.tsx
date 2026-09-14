@@ -9,60 +9,45 @@ function fmtPct(val: number | null): string {
   return `${(val * 100).toFixed(2)}%`
 }
 
-function returnBadge(val: number | null): React.ReactNode {
-  if (val === null)
-    return <span className="text-gray-400">—</span>
-  const color =
-    val < 0
-      ? 'text-red-600 bg-red-50'
-      : val < 0.03
-      ? 'text-orange-600 bg-orange-50'
-      : 'text-emerald-700 bg-emerald-50'
-  return (
-    <span className={`inline-block rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums ${color}`}>
-      {fmtPct(val)}
-    </span>
-  )
-}
-
 export function PortfolioTable({ perHolding }: { perHolding: PerHoldingResult[] }) {
-  if (perHolding.length === 0) return null
+  if (perHolding.length === 0) return <p className="text-sm text-secondary">No holdings to show.</p>
 
   const total = perHolding.reduce((s, h) => s + h.market_value, 0)
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+    <div className="overflow-hidden rounded-xl border border-hairline bg-surface">
+      <div className="overflow-x-auto" role="region" aria-label="Holdings: values, weights and trailing one-year returns" tabIndex={0}>
+        <table className="w-full min-w-[640px] text-sm tabular-nums">
+          <caption className="sr-only">Holdings: values, weights and trailing one-year returns</caption>
           <thead>
-            <tr className="border-b bg-gray-50 text-left text-xs font-semibold uppercase tracking-wide text-gray-500">
-              <th className="px-4 py-3">Scheme</th>
-              <th className="px-4 py-3 text-right">Value (₹)</th>
-              <th className="px-4 py-3 text-right">Wt.</th>
-              <th className="px-4 py-3 text-right">Nominal 1yr</th>
-              <th className="px-4 py-3 text-right">Real 1yr</th>
-              <th className="px-4 py-3 text-right">Factsheet</th>
+            <tr className="border-b border-hairline bg-subtle text-left text-sm font-semibold uppercase tracking-wide text-secondary">
+              <th scope="col" className="px-4 py-3">Scheme</th>
+              <th scope="col" className="px-4 py-3 text-right">Value (₹)</th>
+              <th scope="col" className="px-4 py-3 text-right">Weight</th>
+              <th scope="col" className="px-4 py-3 text-right">Nominal 1yr</th>
+              <th scope="col" className="px-4 py-3 text-right">Real 1yr</th>
+              <th scope="col" className="px-4 py-3 text-right">Factsheet</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-hairline">
             {perHolding.map((h, i) => {
               const weight = total > 0 ? (h.market_value / total) * 100 : 0
               return (
-                <tr key={i} className="hover:bg-gray-50">
-                  <td className="max-w-xs px-4 py-3">
-                    <span className="line-clamp-2 font-medium leading-snug text-gray-900">
+                <tr key={i} className="hover:bg-subtle">
+                  <th scope="row" className="min-w-48 max-w-sm break-words px-4 py-3 text-left font-normal">
+                    <span className="font-medium leading-snug text-primary">
                       {h.scheme_name}
                     </span>
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-gray-700">
+                  </th>
+                  <td className="px-4 py-3 text-right tabular-nums text-primary">
                     {fmtInr(h.market_value)}
                   </td>
-                  <td className="px-4 py-3 text-right tabular-nums text-gray-400">
+                  <td className="px-4 py-3 text-right tabular-nums text-secondary">
                     {weight.toFixed(1)}%
                   </td>
-                  <td className="px-4 py-3 text-right">{returnBadge(h.nominal_return_1y)}</td>
-                  <td className="px-4 py-3 text-right">{returnBadge(h.real_return_1y)}</td>
-                  <td className="px-4 py-3 text-right text-xs text-gray-400">
+                  <td className="px-4 py-3 text-right">{fmtPct(h.nominal_return_1y)}</td>
+                  <td className="px-4 py-3 text-right">{fmtPct(h.real_return_1y)}</td>
+                  <td className="px-4 py-3 text-right text-sm text-secondary">
                     {h.factsheet_date ?? '—'}
                   </td>
                 </tr>
@@ -71,9 +56,9 @@ export function PortfolioTable({ perHolding }: { perHolding: PerHoldingResult[] 
           </tbody>
           {/* Total row */}
           <tfoot>
-            <tr className="border-t border-gray-200 bg-gray-50">
-              <td className="px-4 py-2.5 text-sm font-semibold text-gray-700">Total</td>
-              <td className="px-4 py-2.5 text-right text-sm font-semibold tabular-nums text-gray-900">
+            <tr className="border-t border-hairline bg-subtle">
+              <th scope="row" className="px-4 py-2.5 text-left text-sm font-semibold text-primary">Total</th>
+              <td className="px-4 py-2.5 text-right text-sm font-semibold tabular-nums text-primary">
                 {fmtInr(total)}
               </td>
               <td colSpan={4} />
@@ -81,6 +66,7 @@ export function PortfolioTable({ perHolding }: { perHolding: PerHoldingResult[] 
           </tfoot>
         </table>
       </div>
+      <p className="border-t border-hairline px-4 py-3 text-sm text-secondary">— means factsheet data is unavailable, not a zero return. Values are shown in rupees.</p>
     </div>
   )
 }

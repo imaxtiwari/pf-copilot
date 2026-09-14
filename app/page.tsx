@@ -1,19 +1,37 @@
 import Link from 'next/link'
+import DisclaimerBanner from '@/components/disclaimer-banner'
 
 export default function Home() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-24">
-      <h1 className="text-4xl font-bold tracking-tight">PF Copilot</h1>
-      <p className="text-gray-500">Personal Finance Copilot for Indian retail investors</p>
-      <p className="rounded bg-yellow-50 px-4 py-2 text-sm text-yellow-800">
-        Educational tool only — not investment advice.
-      </p>
-      <Link
-        href="/onboarding"
-        className="mt-4 rounded-lg bg-indigo-600 px-6 py-3 text-sm font-semibold text-white transition-colors hover:bg-indigo-700"
-      >
-        Get started →
-      </Link>
+    <main className="flex min-h-[calc(100dvh-3.5rem)] flex-col justify-center px-4 py-12 md:min-h-screen md:px-8 md:py-16">
+      <div className="mx-auto w-full max-w-2xl">
+        <p className="mb-3 text-sm font-medium tracking-wide text-forest uppercase">Educational finance workspace</p>
+        <h1 className="font-editorial text-primary">PF Copilot</h1>
+        <p className="mt-4 text-lg leading-relaxed text-secondary md:text-xl">
+          A calm research desk for Indian retail investors. Understand your personal inflation exposure,
+          parse portfolio statements, and ask grounded questions about mutual funds — with transparent
+          sources and no investment advice.
+        </p>
+
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
+          <Link
+            href="/onboarding"
+            className="inline-flex items-center justify-center rounded-lg bg-forest px-6 py-3 text-sm font-semibold text-forest-contrast transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          >
+            Get started
+          </Link>
+          <Link
+            href="/portfolio"
+            className="inline-flex items-center justify-center rounded-lg border border-control bg-surface px-6 py-3 text-sm font-semibold text-primary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+          >
+            View portfolio
+          </Link>
+        </div>
+
+        <div className="mt-10">
+          <DisclaimerBanner />
+        </div>
+      </div>
     </main>
   )
 }

@@ -1,7 +1,16 @@
 'use client'
+
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState, useEffect, useRef, type ChangeEvent } from 'react'
+import { useState, useEffect, useRef } from 'react'
+import { PageHeader } from '@/components/ui/page-header'
+import { StatusMessage } from '@/components/ui/status-message'
+import { LoadingIndicator } from '@/components/ui/loading-indicator'
+import {
+  StatementUploadControl,
+  SelectedFilePreview,
+  type UploadStatus,
+} from '@/components/ui/statement-upload-control'
 
 type Holding = {
   id: string
@@ -20,12 +29,15 @@ type UploadState =
   | { status: 'success'; holdingsCount: number; unmatched: string[]; fromCache?: boolean }
   | { status: 'error'; message: string; details?: unknown }
 
-export default function PortfolioPage() {
+export default function PortfolioUploadPage() {
   const router = useRouter()
   const [holdings, setHoldings] = useState<Holding[]>([])
   const [loadingHoldings, setLoadingHoldings] = useState(true)
+  const [holdingsError, setHoldingsError] = useState(false)
   const [upload, setUpload] = useState<UploadState>({ status: 'idle' })
-  const fileRef = useRef<HTMLInputElement>(null)
+  const [selectedFile, setSelectedFile] = useState<File | null>(null)
+  const pendingRef = useRef(false)
+  const [pendingLabel, setPendingLabel] = useState('Processing CAS statement…')
 
   useEffect(() => {
     fetchHoldings()
@@ -33,30 +45,30 @@ export default function PortfolioPage() {
 
   async function fetchHoldings() {
     setLoadingHoldings(true)
+    setHoldingsError(false)
     try {
       const res = await fetch('/api/portfolio/holdings')
       const json = await res.json()
-      if (json.ok) setHoldings(json.data.holdings)
+      if (json.ok) {
+        setHoldings(json.data.holdings)
+      } else {
+        setHoldingsError(true)
+      }
     } catch {
-      // silently ignore — holdings table may be empty
+      setHoldingsError(true)
     } finally {
       setLoadingHoldings(false)
     }
   }
 
-  async function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    if (!file) return
-    if (file.type !== 'application/pdf') {
-      setUpload({ status: 'error', message: 'Only PDF files are accepted.' })
-      return
-    }
-    if (file.size > 10 * 1024 * 1024) {
-      setUpload({ status: 'error', message: 'File must be under 10 MB.' })
-      return
-    }
-
+  async function handleFileSelect(file: File) {
+    if (pendingRef.current) return
+    pendingRef.current = true
+    setSelectedFile(file)
     setUpload({ status: 'uploading' })
+
+    setPendingLabel('Processing CAS statement…')
+
     const form = new FormData()
     form.append('file', file)
 
@@ -64,8 +76,12 @@ export default function PortfolioPage() {
       const sessionRes = await fetch('/api/cas/review-session', { method: 'POST', body: form })
       const sessionJson = await sessionRes.json()
       if (!sessionJson.ok) {
-        setUpload({ status: 'error', message: sessionJson.error?.message ?? 'Upload failed.', details: sessionJson.error?.details })
-        if (fileRef.current) fileRef.current.value = ''
+        setUpload({
+          status: 'error',
+          message: sessionJson.error?.message ?? 'Upload failed.',
+          details: sessionJson.error?.details,
+        })
+        pendingRef.current = false
         return
       }
 
@@ -79,11 +95,13 @@ export default function PortfolioPage() {
           unmatched: encodeURIComponent(JSON.stringify(unmatched_schemes ?? [])),
           hash: encodeURIComponent(hash),
         })
+        setPendingLabel('Opening statement review…')
         router.push(`/portfolio/review?${params.toString()}`)
         return
       }
 
-      // High/medium confidence: confirm automatically
+      // High/medium confidence: confirm automatically.
+      setPendingLabel('Saving extracted holdings…')
       const confirmRes = await fetch('/api/cas/confirm', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -105,137 +123,180 @@ export default function PortfolioPage() {
         })
         fetchHoldings()
       } else {
-        setUpload({ status: 'error', message: confirmJson.error?.message ?? 'Upload failed.', details: confirmJson.error?.details })
+        setUpload({
+          status: 'error',
+          message: confirmJson.error?.message ?? 'Upload failed.',
+          details: confirmJson.error?.details,
+        })
       }
     } catch {
       setUpload({ status: 'error', message: 'Network error. Please try again.' })
     } finally {
-      if (fileRef.current) fileRef.current.value = ''
+      pendingRef.current = false
+      setSelectedFile(null)
     }
   }
 
+  function handleValidationError(message: string) {
+    setUpload({ status: 'error', message })
+    setSelectedFile(null)
+  }
+
   const totalValue = holdings.reduce((s, h) => s + parseFloat(h.marketValue || '0'), 0)
+  const uploadStatus: UploadStatus = upload.status === 'uploading' ? 'uploading' : 'idle'
 
   return (
-    <main className="mx-auto max-w-3xl px-4 py-10">
-      <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold tracking-tight">Upload CAS</h1>
-        <Link href="/portfolio" className="text-sm text-indigo-600 underline-offset-2 hover:underline">
-          ← View returns
+    <main className="mx-auto max-w-5xl px-4 py-10 md:py-14">
+      <PageHeader
+        title="Upload CAS"
+        subtitle="Import your NSDL or CDSL Consolidated Account Statement to see your mutual-fund holdings."
+      >
+        <Link
+          href="/portfolio"
+          className="inline-flex items-center rounded-lg border border-control bg-surface px-4 py-2 text-sm font-medium text-primary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+        >
+          View returns
         </Link>
+      </PageHeader>
+
+      <div className="flex flex-col gap-8">
+        <StatementUploadControl
+          id="cas-upload"
+          label="Upload CAS PDF"
+          description="NSDL or CDSL Consolidated Account Statement — PDF only, max 10 MB."
+          status={uploadStatus}
+          pendingLabel={pendingLabel}
+          errorId={upload.status === 'error' ? 'cas-upload-error' : undefined}
+          onFileSelect={handleFileSelect}
+          onValidationError={handleValidationError}
+        >
+          {selectedFile && upload.status === 'uploading' && (
+            <SelectedFilePreview name={selectedFile.name} size={selectedFile.size} />
+          )}
+
+          {upload.status === 'success' && (
+            <div role="status"><StatusMessage tone="success" title="Holdings imported" className="mt-4">
+              <p>
+                {upload.fromCache ? 'Returned from cache — ' : ''}
+                {upload.holdingsCount} holding{upload.holdingsCount !== 1 ? 's' : ''} imported.
+              </p>
+              {upload.unmatched.length > 0 && (
+                <p className="mt-1">
+                  {upload.unmatched.length} scheme{upload.unmatched.length !== 1 ? 's' : ''} not found in
+                  AMFI master: {upload.unmatched.join(', ')}
+                </p>
+              )}
+              <div className="mt-3">
+                <Link
+                  href="/portfolio"
+                  className="inline-flex items-center rounded-lg bg-forest px-4 py-2 text-sm font-semibold text-forest-contrast transition-colors hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                >
+                  View real returns
+                </Link>
+              </div>
+            </StatusMessage></div>
+          )}
+
+          {upload.status === 'error' && (
+            <StatusMessage tone="error" title="Upload failed" className="mt-4">
+              <p id="cas-upload-error">{upload.message}</p>
+              {Array.isArray(upload.details) && upload.details.length > 0 && (
+                <ul className="mt-2 list-inside list-disc text-sm">
+                  {(upload.details as string[]).slice(0, 5).map((d, i) => (
+                    <li key={i}>{String(d)}</li>
+                  ))}
+                </ul>
+              )}
+            </StatusMessage>
+          )}
+        </StatementUploadControl>
+
+        <section aria-labelledby="holdings-heading" aria-busy={loadingHoldings}>
+          <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-baseline sm:justify-between">
+            <h2 id="holdings-heading" className="font-editorial text-lg text-primary">
+              Holdings {loadingHoldings || holdingsError ? '' : `(${holdings.length})`}
+            </h2>
+            {!loadingHoldings && !holdingsError && totalValue > 0 && (
+              <span className="text-sm text-secondary">
+                Total:{' '}
+                <span className="font-semibold tabular-nums text-primary">
+                  ₹{totalValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+                </span>
+              </span>
+            )}
+          </div>
+
+          {loadingHoldings ? (
+            <LoadingIndicator label="Loading holdings…" />
+          ) : holdingsError ? (
+            <StatusMessage tone="error" title="Could not load holdings">
+              <p>Your holdings could not be loaded.</p>
+              <button
+                type="button"
+                onClick={fetchHoldings}
+                className="mt-2 text-sm font-medium underline underline-offset-2 hover:no-underline"
+              >
+                Try again
+              </button>
+            </StatusMessage>
+          ) : holdings.length === 0 ? (
+            <div className="rounded-2xl border border-hairline bg-surface px-4 py-10 text-center">
+              <p className="text-sm text-secondary">No holdings yet. Upload your CAS PDF above.</p>
+            </div>
+          ) : (
+            <div className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+              <div className="overflow-x-auto" role="region" aria-label="Mutual fund holdings table" tabIndex={0}>
+                <table className="w-full min-w-[40rem] text-sm">
+                  <caption className="sr-only">
+                    Mutual fund holdings with units, NAV, value, and statement date.
+                  </caption>
+                  <thead className="bg-subtle text-xs uppercase tracking-wide text-secondary">
+                    <tr>
+                      <th scope="col" className="px-4 py-3 text-left font-medium">
+                        Scheme
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right font-medium">
+                        Units
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right font-medium">
+                        NAV
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right font-medium">
+                        Value (₹)
+                      </th>
+                      <th scope="col" className="px-4 py-3 text-right font-medium">
+                        As of
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-hairline">
+                    {holdings.map((h) => (
+                      <tr key={h.id} className="hover:bg-subtle/50">
+                        <td className="px-4 py-3">
+                          <div className="font-medium leading-snug text-primary">{h.schemeName}</div>
+                          <div className="text-xs text-secondary">{h.folioNumber}</div>
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-primary">
+                          {parseFloat(h.units).toFixed(4)}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums text-primary">
+                          {parseFloat(h.nav).toFixed(4)}
+                        </td>
+                        <td className="px-4 py-3 text-right tabular-nums font-semibold text-primary">
+                          {parseFloat(h.marketValue).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+                        </td>
+                        <td className="px-4 py-3 text-right text-secondary">{h.asOfDate}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </section>
       </div>
 
-      {/* Upload section */}
-      <section className="mb-8 rounded-xl border bg-white p-6 shadow-sm">
-        <h2 className="mb-1 text-base font-semibold">Upload CAS PDF</h2>
-        <p className="mb-4 text-sm text-gray-500">
-          NSDL or CDSL Consolidated Account Statement — PDF only, max 10 MB.
-        </p>
-        <label className="inline-block cursor-pointer rounded-lg border-2 border-dashed border-gray-300 px-6 py-4 text-sm text-gray-600 hover:border-indigo-400 hover:text-indigo-600 transition-colors">
-          {upload.status === 'uploading' ? 'Uploading…' : 'Click to select PDF'}
-          <input
-            ref={fileRef}
-            type="file"
-            accept="application/pdf"
-            onChange={handleFileChange}
-            disabled={upload.status === 'uploading'}
-            className="hidden"
-          />
-        </label>
-
-        {upload.status === 'success' && (
-          <div className="mt-4 rounded bg-green-50 px-4 py-3 text-sm text-green-800">
-            <strong>
-              {upload.fromCache ? 'Returned from cache — ' : ''}
-              {upload.holdingsCount} holding{upload.holdingsCount !== 1 ? 's' : ''} imported.
-            </strong>
-            {upload.unmatched.length > 0 && (
-              <p className="mt-1 text-xs text-green-700">
-                {upload.unmatched.length} scheme{upload.unmatched.length !== 1 ? 's' : ''} not found in AMFI master:{' '}
-                {upload.unmatched.join(', ')}
-              </p>
-            )}
-            <div className="mt-3">
-              <Link
-                href="/portfolio"
-                className="inline-block rounded bg-green-700 px-4 py-2 text-sm font-semibold text-white hover:bg-green-800"
-              >
-                View real returns →
-              </Link>
-            </div>
-          </div>
-        )}
-
-        {upload.status === 'error' && (
-          <div className="mt-4 rounded bg-red-50 px-4 py-3 text-sm text-red-800">
-            <strong>{upload.message}</strong>
-            {Array.isArray(upload.details) && upload.details.length > 0 && (
-              <ul className="mt-1 list-inside list-disc text-xs text-red-700">
-                {(upload.details as string[]).slice(0, 5).map((d, i) => (
-                  <li key={i}>{String(d)}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-        )}
-      </section>
-
-      {/* Holdings table */}
-      <section>
-        <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-base font-semibold">
-            Holdings {loadingHoldings ? '' : `(${holdings.length})`}
-          </h2>
-          {totalValue > 0 && (
-            <span className="text-sm text-gray-500">
-              Total:{' '}
-              <span className="font-semibold text-gray-900">
-                ₹{totalValue.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
-              </span>
-            </span>
-          )}
-        </div>
-
-        {loadingHoldings ? (
-          <p className="text-sm text-gray-400">Loading…</p>
-        ) : holdings.length === 0 ? (
-          <p className="rounded-xl border bg-gray-50 px-4 py-8 text-center text-sm text-gray-400">
-            No holdings yet. Upload your CAS PDF above.
-          </p>
-        ) : (
-          <div className="overflow-hidden rounded-xl border bg-white shadow-sm">
-            <table className="w-full text-sm">
-              <thead className="bg-gray-50 text-xs uppercase text-gray-500">
-                <tr>
-                  <th className="px-4 py-2 text-left">Scheme</th>
-                  <th className="px-4 py-2 text-right">Units</th>
-                  <th className="px-4 py-2 text-right">NAV</th>
-                  <th className="px-4 py-2 text-right">Value (₹)</th>
-                  <th className="px-4 py-2 text-right">As of</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {holdings.map((h) => (
-                  <tr key={h.id} className="hover:bg-gray-50">
-                    <td className="px-4 py-2">
-                      <div className="font-medium leading-snug">{h.schemeName}</div>
-                      <div className="text-xs text-gray-400">{h.folioNumber}</div>
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">{parseFloat(h.units).toFixed(4)}</td>
-                    <td className="px-4 py-2 text-right tabular-nums">{parseFloat(h.nav).toFixed(4)}</td>
-                    <td className="px-4 py-2 text-right tabular-nums font-semibold">
-                      {parseFloat(h.marketValue).toLocaleString('en-IN', { maximumFractionDigits: 2 })}
-                    </td>
-                    <td className="px-4 py-2 text-right text-gray-500">{h.asOfDate}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <p className="mt-8 text-xs text-gray-400">
+      <p className="mt-10 text-xs text-secondary">
         Educational tool only — not investment advice.
       </p>
     </main>

@@ -12,7 +12,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <NavBar />
-        {children}
+        <div id="main-content" className="min-h-screen md:pl-56 lg:pl-64">
+          {children}
+        </div>
       </body>
     </html>
   )

@@ -1,6 +1,10 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { PageHeader } from '@/components/ui/page-header'
+import { StatusMessage } from '@/components/ui/status-message'
+import { LoadingIndicator } from '@/components/ui/loading-indicator'
 
 type SafetyFlag = {
   id: string
@@ -21,67 +25,90 @@ type ApiResponse =
   | { ok: false; error: { code: string; message: string } }
 
 /**
- * Safety review queue admin page.
- *
- * TODO: Replace with server-side auth check and admin role gating.
- * Currently any authenticated user sees only their own flags.
+ * Read-only safety audit of the authenticated user's own unreviewed flags.
+ * Ownership and the up-to-100 result limit are enforced by the existing API.
  */
 export default function SafetyAuditPage() {
   const [flags, setFlags] = useState<SafetyFlag[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    fetch('/api/chat/audit/safety?pageSize=100')
-      .then((res) => res.json())
-      .then((data: ApiResponse) => {
-        if (!data.ok) {
-          setError(data.error.message)
-        } else {
-          setFlags(data.data.flags)
-        }
-      })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)))
-      .finally(() => setLoading(false))
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      const res = await fetch('/api/chat/audit/safety?pageSize=100')
+      const data = await res.json() as ApiResponse
+      if (!data.ok) {
+        setError(data.error.message)
+      } else if (!res.ok) {
+        setError('Unable to load safety flags.')
+      } else {
+        setFlags(data.data.flags)
+      }
+    } catch {
+      setError('Network error while loading safety flags.')
+    } finally {
+      setLoading(false)
+    }
   }, [])
 
+  useEffect(() => {
+    void load()
+  }, [load])
+
   return (
-    <main className="max-w-5xl mx-auto p-6">
-      <h1 className="text-2xl font-semibold mb-2">Safety Review Queue</h1>
-      <p className="text-sm text-gray-600 mb-6">
-        Flagged assistant messages that are borderline or advice. Admin auth is a TODO.
-      </p>
+    <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6 md:py-8">
+      <PageHeader
+        title="Safety audit"
+        subtitle="A read-only record of your own unreviewed assistant messages flagged as borderline or advice. This view shows up to 100 flags."
+      >
+        <Link href="/chat/audit" className="inline-flex min-h-11 items-center rounded-lg border border-control bg-surface px-3 text-sm hover:bg-subtle">
+          Back to chat audit
+        </Link>
+      </PageHeader>
 
-      {loading && <p>Loading…</p>}
-      {error && <p className="text-red-600">Error: {error}</p>}
+      {loading && <div className="mb-4"><LoadingIndicator label="Loading safety flags…" /></div>}
+      {error && (
+        <StatusMessage tone="error" title="Safety flags unavailable" className="mb-4">
+          <p className="text-error [overflow-wrap:anywhere]">{error}</p>
+          <button type="button" onClick={() => void load()} className="mt-2 min-h-11 rounded-lg border border-control bg-surface px-3 text-primary hover:bg-subtle">
+            Retry safety flags
+          </button>
+        </StatusMessage>
+      )}
 
-      {!loading && !error && flags.length === 0 && <p>No flags found.</p>}
+      {!loading && !error && flags.length === 0 && (
+        <div className="rounded-xl border border-hairline bg-surface p-6">
+          <h2 className="text-xl">No flags found.</h2>
+          <p className="mt-2">There are no unreviewed safety flags in your record.</p>
+        </div>
+      )}
 
-      <div className="space-y-4">
+      <section aria-label="Your safety flags" aria-busy={loading} className="space-y-4">
         {flags.map((flag) => (
-          <div key={flag.id} className="border rounded-lg p-4 shadow-sm bg-white">
-            <div className="flex items-center gap-3 mb-2">
-              <span
-                className={`px-2 py-1 text-xs font-medium rounded ${
-                  flag.label === 'advice'
-                    ? 'bg-red-100 text-red-800'
-                    : 'bg-yellow-100 text-yellow-800'
-                }`}
-              >
+          <article key={flag.id} className="min-w-0 rounded-xl border border-hairline bg-surface p-4 [overflow-wrap:anywhere] md:p-6">
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <span className={`rounded px-2 py-1 text-sm font-medium ${flag.label === 'advice' ? 'bg-error text-error' : 'bg-warning text-warning'}`}>
                 {flag.label}
               </span>
-              <span className="text-sm text-gray-500">Score: {flag.score.toFixed(2)}</span>
-              <span className="text-sm text-gray-400">
+              <span className="text-sm tabular-nums text-secondary">Score: {flag.score.toFixed(2)}</span>
+              <time dateTime={flag.created_at} className="text-sm tabular-nums text-secondary">
                 {new Date(flag.created_at).toLocaleString()}
-              </span>
+              </time>
             </div>
-            <p className="text-gray-900 whitespace-pre-wrap mb-2">{flag.content}</p>
-            {flag.reasoning && (
-              <p className="text-sm text-gray-600 italic">Reasoning: {flag.reasoning}</p>
-            )}
-          </div>
+            <p className="whitespace-pre-wrap text-primary">{flag.content}</p>
+            <div className="mt-4 border-t border-hairline pt-4">
+              <p className="text-sm font-semibold text-primary">Reasoning</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm text-secondary">{flag.reasoning || 'No reasoning recorded.'}</p>
+              <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
+                <div><dt className="font-semibold">Message ID</dt><dd className="font-mono text-secondary">{flag.message_id}</dd></div>
+                <div><dt className="font-semibold">Flag ID</dt><dd className="font-mono text-secondary">{flag.id}</dd></div>
+              </dl>
+            </div>
+          </article>
         ))}
-      </div>
-    </main>
+      </section>
+    </div>
   )
 }

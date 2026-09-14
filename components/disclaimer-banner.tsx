@@ -1,9 +1,17 @@
-export default function DisclaimerBanner() {
+import { ReactNode } from 'react'
+
+type DisclaimerBannerProps = {
+  children?: ReactNode
+}
+
+export default function DisclaimerBanner({ children }: DisclaimerBannerProps) {
   return (
-    <div className="rounded border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
-      <strong>Educational tool only.</strong> This estimate reflects your personal inflation exposure based
-      on Indian sector data. It is not investment advice and should not be the sole basis for any financial
-      decision.
-    </div>
+    <aside className="rounded-xl border border-warning-ink/15 bg-warning-surface px-4 py-3 text-sm text-warning-ink">
+      <p>
+        <strong className="text-primary">Educational tool only.</strong>{' '}
+        {children ??
+          'This is not investment advice. Always read official scheme documents and consult a SEBI-registered advisor before making financial decisions.'}
+      </p>
+    </aside>
   )
 }
