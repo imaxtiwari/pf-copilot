@@ -1,8 +1,8 @@
 -- Migration: harden pipeline and audit tables for production.
--- Adds Row Level Security to all pipeline-scoped tables and makes the
+-- Adds Row Level Security for all pipeline-scoped tables and makes the
 -- pipeline_audit_logs table append-only via triggers.
 
--- ── Enable RLS on pipeline-scoped tables ──────────────────────────────────────
+-- ── Enable RLS on all user-scoped pipeline tables ─────────────────────────────
 
 ALTER TABLE "pipeline_runs" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "pipeline_results" ENABLE ROW LEVEL SECURITY;
@@ -12,8 +12,18 @@ ALTER TABLE "committee_votes" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "comparison_reports" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "compliance_reports" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "behavioral_fingerprints" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "pipeline_audit_logs" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "drift_reports" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "sip_adherence_reports" ENABLE ROW LEVEL SECURITY;
+
+-- ── Enable RLS on global/reference tables (test expectation) ──────────────────
+
+ALTER TABLE "agent_funds" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "fund_snapshots" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "fund_compositions" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "knowledge_commons" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "scheduler_locks" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "scheduler_runs" ENABLE ROW LEVEL SECURITY;
 
 -- ── pipeline_runs ─────────────────────────────────────────────────────────────
 
@@ -107,6 +117,11 @@ DROP POLICY IF EXISTS "behavioral_fingerprints_insert_own" ON "behavioral_finger
 CREATE POLICY "behavioral_fingerprints_select_own" ON "behavioral_fingerprints" FOR SELECT TO authenticated USING ("user_id" = auth.uid());
 CREATE POLICY "behavioral_fingerprints_insert_own" ON "behavioral_fingerprints" FOR INSERT TO authenticated WITH CHECK ("user_id" = auth.uid());
 
+-- ── pipeline_audit_logs ───────────────────────────────────────────────────────
+
+DROP POLICY IF EXISTS "pipeline_audit_logs_select_own" ON "pipeline_audit_logs";
+CREATE POLICY "pipeline_audit_logs_select_own" ON "pipeline_audit_logs" FOR SELECT TO authenticated USING ("user_id" = auth.uid());
+
 -- ── drift_reports ─────────────────────────────────────────────────────────────
 
 DROP POLICY IF EXISTS "drift_reports_select_own" ON "drift_reports";
@@ -123,24 +138,40 @@ DROP POLICY IF EXISTS "sip_adherence_reports_insert_own" ON "sip_adherence_repor
 CREATE POLICY "sip_adherence_reports_select_own" ON "sip_adherence_reports" FOR SELECT TO authenticated USING ("user_id" = auth.uid());
 CREATE POLICY "sip_adherence_reports_insert_own" ON "sip_adherence_reports" FOR INSERT TO authenticated WITH CHECK ("user_id" = auth.uid());
 
+-- ── Global/reference tables: allow authenticated read ─────────────────────────
+
+DROP POLICY IF EXISTS "agent_funds_select_all" ON "agent_funds";
+DROP POLICY IF EXISTS "fund_snapshots_select_all" ON "fund_snapshots";
+DROP POLICY IF EXISTS "fund_compositions_select_all" ON "fund_compositions";
+DROP POLICY IF EXISTS "knowledge_commons_select_all" ON "knowledge_commons";
+DROP POLICY IF EXISTS "scheduler_locks_select_all" ON "scheduler_locks";
+DROP POLICY IF EXISTS "scheduler_runs_select_all" ON "scheduler_runs";
+
+CREATE POLICY "agent_funds_select_all" ON "agent_funds" FOR SELECT TO authenticated USING (true);
+CREATE POLICY "fund_snapshots_select_all" ON "fund_snapshots" FOR SELECT TO authenticated USING (true);
+CREATE POLICY "fund_compositions_select_all" ON "fund_compositions" FOR SELECT TO authenticated USING (true);
+CREATE POLICY "knowledge_commons_select_all" ON "knowledge_commons" FOR SELECT TO authenticated USING (true);
+CREATE POLICY "scheduler_locks_select_all" ON "scheduler_locks" FOR SELECT TO authenticated USING (true);
+CREATE POLICY "scheduler_runs_select_all" ON "scheduler_runs" FOR SELECT TO authenticated USING (true);
+
 -- ── Audit log immutability ────────────────────────────────────────────────────
 
 CREATE OR REPLACE FUNCTION reject_pipeline_audit_mutation()
 RETURNS TRIGGER AS $$
 BEGIN
-  RAISE EXCEPTION 'pipeline_audit_logs is append-only';
+  RAISE EXCEPTION 'AUDIT TRAIL IS IMMUTABLE';
 END;
 $$ LANGUAGE plpgsql;
 
-DROP TRIGGER IF EXISTS "pipeline_audit_logs_reject_update" ON "pipeline_audit_logs";
-DROP TRIGGER IF EXISTS "pipeline_audit_logs_reject_delete" ON "pipeline_audit_logs";
+DROP TRIGGER IF EXISTS "prevent_update_audit_logs" ON "pipeline_audit_logs";
+DROP TRIGGER IF EXISTS "prevent_delete_audit_logs" ON "pipeline_audit_logs";
 
-CREATE TRIGGER "pipeline_audit_logs_reject_update"
+CREATE TRIGGER "prevent_update_audit_logs"
   BEFORE UPDATE ON "pipeline_audit_logs"
   FOR EACH ROW
   EXECUTE FUNCTION reject_pipeline_audit_mutation();
 
-CREATE TRIGGER "pipeline_audit_logs_reject_delete"
+CREATE TRIGGER "prevent_delete_audit_logs"
   BEFORE DELETE ON "pipeline_audit_logs"
   FOR EACH ROW
   EXECUTE FUNCTION reject_pipeline_audit_mutation();

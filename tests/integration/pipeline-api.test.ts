@@ -24,23 +24,28 @@ vi.mock('@/lib/jobs/client', () => ({
 }))
 
 vi.mock('@/lib/deliberation/deliberation-room', () => ({
-  DeliberationRoom: vi.fn(() => ({
-    bind: () => ({
-      getHistory: mockDeliberationHistory,
-    }),
-  })),
+  DeliberationRoom: function () {
+    return {
+      bind: () => ({
+        getHistory: mockDeliberationHistory,
+      }),
+    }
+  },
 }))
 
 vi.mock('@/lib/db', () => {
-  const mockDb = {
-    select: mockDbSelect,
-    insert: () => mockDbInsert(),
-    query: { portfolioHoldings: { findMany: mockDbQuery } },
-    transaction: mockDbTransaction,
+  function makeMockDb() {
+    return {
+      select: mockDbSelect,
+      insert: () => mockDbInsert(),
+      query: { portfolioHoldings: { findMany: mockDbQuery } },
+      transaction: mockDbTransaction,
+    }
   }
+  const mockDb = makeMockDb()
   return {
     db: mockDb,
-    withAuthContext: async (_userId: string, callback: (db: typeof mockDb) => Promise<unknown>) => callback(mockDb),
+    withAuthContext: async (_userId: string, callback: (db: typeof mockDb) => Promise<unknown>) => callback(makeMockDb()),
   }
 })
 
@@ -56,9 +61,9 @@ import { GET as getComparison } from '@/app/api/pipeline/[runId]/comparison/rout
 import { GET as getPdf } from '@/app/api/pipeline/[runId]/pdf/route'
 import { GET as getDrift } from '@/app/api/portfolio/drift/route'
 
-const RUN_ID = '00000000-0000-0000-0000-000000000001'
-const OTHER_RUN_ID = '00000000-0000-0000-0000-000000000002'
-const USER_ID = '00000000-0000-0000-0000-000000000010'
+const RUN_ID = '00000000-0000-4000-8000-000000000001'
+const OTHER_RUN_ID = '00000000-0000-4000-8000-000000000002'
+const USER_ID = '00000000-0000-4000-9000-000000000010'
 
 function makeRequest(path: string, options?: ConstructorParameters<typeof NextRequest>[1]): NextRequest {
   return new NextRequest(`http://localhost${path}`, options)
@@ -67,7 +72,10 @@ function makeRequest(path: string, options?: ConstructorParameters<typeof NextRe
 function mockSelectReturn(rows: unknown[]) {
   mockDbSelect.mockReturnValue({
     from: () => ({
-      where: () => Promise.resolve(rows),
+      where: () =>
+        Object.assign(Promise.resolve(rows), {
+          limit: (limit: number) => Promise.resolve(rows.slice(0, limit)),
+        }),
     }),
   })
 }
@@ -77,7 +85,7 @@ function mockSelectReturnChained(rows: unknown[]) {
     from: () => ({
       where: () => ({
         orderBy: () => ({
-          limit: () => Promise.resolve(rows),
+          limit: (limit: number) => Promise.resolve(rows.slice(0, limit)),
         }),
       }),
     }),
@@ -287,10 +295,10 @@ describe('Pipeline API', () => {
 function validClientData() {
   return {
     age: 35,
-    city_tier: 'metro',
-    monthly_rent: 20000,
-    owns_home: false,
+    cityTier: 'metro',
+    monthlyRent: 20000,
+    ownsHome: false,
     dependents: 'none',
-    medical_conditions: false,
+    medicalConditions: false,
   }
 }

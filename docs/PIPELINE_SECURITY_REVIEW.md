@@ -31,12 +31,12 @@
 | `behavioral_fingerprints` | ✅ | `user_id = auth.uid()` | `0006_pipeline_security.sql` |
 | `drift_reports` | ✅ | `user_id = auth.uid()` | `0006_pipeline_security.sql` |
 | `sip_adherence_reports` | ✅ | `user_id = auth.uid()` | `0006_pipeline_security.sql` |
-| `pipeline_audit_logs` | ❌ intentionally | — | Append-only via triggers; no user mutation path. |
-| `agent_funds` | ❌ intentionally | — | Global reference data; read-only for authenticated users. |
-| `fund_snapshots` | ❌ intentionally | — | Global reference data; read-only for authenticated users. |
-| `fund_compositions` | ❌ intentionally | — | Global reference data; read-only for authenticated users. |
-| `knowledge_commons` | ❌ intentionally | — | Shared agent memory; write via service role only. |
-| `scheduler_locks` / `scheduler_runs` | ❌ intentionally | — | Internal scheduler tables. |
+| `pipeline_audit_logs` | ✅ | `user_id = auth.uid()` SELECT only | Append-only via triggers; no user mutation path. |
+| `agent_funds` | ✅ | authenticated SELECT ALL | Global reference data; writes via service role only. |
+| `fund_snapshots` | ✅ | authenticated SELECT ALL | Global reference data; writes via service role only. |
+| `fund_compositions` | ✅ | authenticated SELECT ALL | Global reference data; writes via service role only. |
+| `knowledge_commons` | ✅ | authenticated SELECT ALL | Shared agent memory; writes via service role only. |
+| `scheduler_locks` / `scheduler_runs` | ✅ | authenticated SELECT ALL | Internal scheduler tables; writes via service role only. |
 
 ### Verification
 
