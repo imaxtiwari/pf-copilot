@@ -8,34 +8,36 @@ type EvidenceChipProps = {
 
 export function EvidenceChip({ evidence }: EvidenceChipProps) {
     const content = (
-        <span className="inline-flex max-w-[16rem] items-center gap-1 truncate rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-            <span className="font-medium">{evidence.label}:</span>
-            <span className="truncate" title={evidence.value}>
-                {evidence.value}
-            </span>
-        </span>
+        <>
+            <span className="font-medium">{evidence.label}:</span>{" "}
+            <span className="tabular-nums">{evidence.value}</span>
+        </>
     );
-
+    const classes = "inline-block min-w-0 max-w-full rounded-md border border-hairline bg-subtle px-2 py-1 text-sm leading-relaxed [overflow-wrap:anywhere]";
+    // Sources may be relative or HTTP(S), never executable URLs.
+    let safeHref: string | undefined;
     if (evidence.href) {
+        try {
+            const url = new URL(evidence.href, "https://evidence.invalid");
+            if (url.protocol === "http:" || url.protocol === "https:") safeHref = evidence.href;
+        } catch {
+            // Keep the complete evidence readable even when its source URL is invalid.
+        }
+    }
+
+    if (safeHref) {
         return (
             <a
-                href={evidence.href}
+                href={safeHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-block hover:opacity-80"
-                title={`${evidence.label}: ${evidence.value}`}
+                className={`${classes} min-h-11 text-forest underline decoration-dotted hover:decoration-solid`}
             >
                 {content}
+                <span className="sr-only"> (opens in a new tab)</span>
             </a>
         );
     }
 
-    return (
-        <span
-            className="inline-block"
-            title={`${evidence.label}: ${evidence.value}`}
-        >
-            {content}
-        </span>
-    );
+    return <span className={`${classes} text-primary`}>{content}</span>;
 }

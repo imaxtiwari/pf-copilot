@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { ActivityItem } from "@/lib/contracts/agent-events";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { EvidenceChip } from "@/components/evidence-chip";
@@ -12,57 +12,101 @@ function formatTime(date: Date | string): string {
 
 type ActivityFeedProps = {
     items: ActivityItem[];
+    announce?: boolean;
 };
 
-export function ActivityFeed({ items }: ActivityFeedProps) {
-    const bottomRef = useRef<HTMLDivElement>(null);
-    const prefersReducedMotion =
-        typeof window !== "undefined" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+export function ActivityFeed({ items, announce = true }: ActivityFeedProps) {
+    const feedRef = useRef<HTMLDivElement>(null);
+    const nearEnd = useRef(true);
+    const previousIds = useRef(new Set(items.map((item) => item.id)));
+    const [unread, setUnread] = useState(0);
+    const [announcement, setAnnouncement] = useState("");
 
     useEffect(() => {
-        bottomRef.current?.scrollIntoView({
-            behavior: prefersReducedMotion ? "auto" : "smooth",
-        });
-    }, [items, prefersReducedMotion]);
+        const added = items.filter((item) => !previousIds.current.has(item.id));
+        previousIds.current = new Set(items.map((item) => item.id));
+        if (items.length === 0) {
+            setUnread(0);
+            setAnnouncement("");
+            nearEnd.current = true;
+            return;
+        }
+        if (added.length === 0) return;
+        const latest = added[added.length - 1];
+        setAnnouncement(`${added.length} new activity update${added.length === 1 ? "" : "s"}. ${latest.agent}: ${latest.message.slice(0, 180)}`);
+        const feed = feedRef.current;
+        // Only scroll this region, never the page or an ancestor drawer.
+        if (feed && nearEnd.current && !feed.contains(document.activeElement)) {
+            feed.scrollTop = feed.scrollHeight;
+            setUnread(0);
+        } else {
+            setUnread((count) => count + added.length);
+        }
+    }, [items]);
 
     if (items.length === 0) {
         return (
-            <div className="rounded-md border border-dashed border-slate-200 p-4 text-center text-sm text-slate-500 dark:border-slate-700 dark:text-slate-400">
+            <div className="rounded-md border border-dashed border-hairline p-4 text-center text-sm text-secondary">
                 No activity yet.
             </div>
         );
     }
 
     return (
-        <div
-            className="max-h-80 overflow-y-auto rounded-md border border-slate-200 bg-white p-2 dark:border-slate-700 dark:bg-slate-900"
-            aria-live="polite"
-            aria-label="Agent activity feed"
-        >
-            <ul className="space-y-3">
-                {items.map((item) => (
-                    <li key={item.id} className="flex gap-2">
-                        <AgentAvatar name={item.agent} size="sm" />
-                        <div className="min-w-0 flex-1">
-                            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                                <span className="font-medium text-slate-700 dark:text-slate-200">{item.agent}</span>
-                                <span>·</span>
-                                <time dateTime={typeof item.timestamp === "string" ? item.timestamp : item.timestamp.toISOString()}>{formatTime(item.timestamp)}</time>
-                            </div>
-                            <p className="text-sm text-slate-800 dark:text-slate-100">{item.message}</p>
-                            {item.evidence && item.evidence.length > 0 && (
-                                <div className="mt-1 flex flex-wrap gap-1">
-                                    {item.evidence.map((e, i) => (
-                                        <EvidenceChip key={`${e.label}-${i}`} evidence={e} />
-                                    ))}
+        <div className="min-w-0">
+            {announce && <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</p>}
+            {unread > 0 && (
+                <button
+                    type="button"
+                    className="mb-2 min-h-11 rounded-md border border-control bg-surface px-3 text-sm text-forest"
+                    onClick={() => {
+                        const feed = feedRef.current;
+                        if (feed) {
+                            feed.scrollTop = feed.scrollHeight;
+                            feed.focus();
+                        }
+                        nearEnd.current = true;
+                        setUnread(0);
+                    }}
+                >
+                    Show {unread} new activity update{unread === 1 ? "" : "s"}
+                </button>
+            )}
+            <div
+                ref={feedRef}
+                role="region"
+                tabIndex={0}
+                className="max-h-80 overflow-y-auto overscroll-contain rounded-md border border-hairline bg-surface p-3"
+                aria-label="Agent activity feed"
+                onScroll={(event) => {
+                    const feed = event.currentTarget;
+                    nearEnd.current = feed.scrollHeight - feed.scrollTop - feed.clientHeight <= 48;
+                    if (nearEnd.current) setUnread(0);
+                }}
+            >
+                <ol className="space-y-4">
+                    {items.map((item) => (
+                        <li key={item.id} className="flex gap-2">
+                            <AgentAvatar name={item.agent} size="sm" />
+                            <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-x-2 text-xs text-secondary">
+                                    <span className="font-medium text-primary">{item.agent}</span>
+                                    <span aria-hidden="true">·</span>
+                                    <time dateTime={typeof item.timestamp === "string" ? item.timestamp : item.timestamp.toISOString()}>{formatTime(item.timestamp)}</time>
                                 </div>
-                            )}
-                        </div>
-                    </li>
-                ))}
-            </ul>
-            <div ref={bottomRef} />
+                                <p className="text-sm leading-relaxed text-primary [overflow-wrap:anywhere]">{item.message}</p>
+                                {item.evidence && item.evidence.length > 0 && (
+                                    <div className="mt-1 flex flex-wrap gap-1">
+                                        {item.evidence.map((e, i) => (
+                                            <EvidenceChip key={`${e.label}-${i}`} evidence={e} />
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        </li>
+                    ))}
+                </ol>
+            </div>
         </div>
     );
 }

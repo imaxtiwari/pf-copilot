@@ -117,7 +117,7 @@ export default function ChatAuditPage() {
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
     return (
-        <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6 md:py-8">
+        <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6 md:py-8">
             <PageHeader
                 title="Chat audit"
                 subtitle="Your conversation record: citations, model versions, and refusal reasons, preserved as recorded."
@@ -244,6 +244,6 @@ export default function ChatAuditPage() {
                     <button type="button" onClick={() => void load(page + 1)} disabled={!hasNext || loading} className="min-h-11 rounded-lg border border-control bg-surface px-3 text-sm text-primary hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-50">Next</button>
                 </nav>
             )}
-        </div>
+        </main>
     )
 }

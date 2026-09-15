@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useState } from 'react'
 import { Menu } from 'lucide-react'
-import { NavigationDrawer, isActiveRoute, longestActiveIndex, type NavItem } from '@/components/ui/navigation-drawer'
+import { NavigationDrawer, longestActiveIndex, type NavItem } from '@/components/ui/navigation-drawer'
 
 const NAV_LINKS: NavItem[] = [
   { label: 'Onboarding', href: '/onboarding' },
@@ -24,7 +24,7 @@ export default function NavBar() {
       </a>
 
       {/* Mobile / tablet top bar */}
-      <header className="border-b border-hairline bg-surface md:hidden">
+      <header className="border-b border-hairline bg-surface xl:hidden">
         <div className="flex items-center justify-between px-4 py-3">
           <Link
             href="/"
@@ -38,7 +38,7 @@ export default function NavBar() {
             onClick={() => setDrawerOpen(true)}
             aria-label="Open navigation"
             aria-expanded={drawerOpen}
-            className="rounded-md p-2 text-secondary hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            className="flex min-h-11 min-w-11 items-center justify-center rounded-md p-2 text-secondary hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
           >
             <Menu size={20} aria-hidden="true" />
           </button>
@@ -48,7 +48,7 @@ export default function NavBar() {
       {/* Desktop rail */}
       <nav
         aria-label="Primary"
-        className="fixed left-0 top-0 hidden h-screen w-0 flex-col overflow-hidden border-r border-hairline bg-surface md:flex md:w-56 lg:w-64"
+        className="fixed left-0 top-0 hidden h-dvh w-0 flex-col overflow-hidden border-r border-hairline bg-surface xl:flex xl:w-56"
       >
         <div className="border-b border-hairline px-4 py-4">
           <Link
@@ -74,7 +74,7 @@ export default function NavBar() {
                 >
                   {active ? (
                     <span
-                      className="absolute left-0 top-1/2 hidden h-5 w-1 -translate-y-1/2 rounded-r bg-forest md:block"
+                      className="absolute left-0 top-1/2 hidden h-5 w-1 -translate-y-1/2 rounded-r bg-forest xl:block"
                       aria-hidden="true"
                     />
                   ) : null}

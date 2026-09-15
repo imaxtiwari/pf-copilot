@@ -280,7 +280,7 @@ function ReviewPageInner() {
                         Extracted holdings
                     </h2>
                     <div className="overflow-hidden rounded-2xl border border-hairline bg-surface">
-                        <div className="overflow-x-auto" role="region" aria-label="Editable holdings table" tabIndex={0}>
+                        <div className="relative overflow-x-auto" role="region" aria-label="Editable holdings table" tabIndex={0}>
                             <fieldset disabled={saving} className="min-w-0">
                                 <legend className="sr-only">Holding edits</legend>
                                 <table className="w-full min-w-[44rem] text-sm">

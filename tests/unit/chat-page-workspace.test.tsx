@@ -69,7 +69,7 @@ describe('ChatPage workspace state', () => {
                     model_version: 'gpt-4o-mini',
                     refusal_reason: null,
                     request_id: 'req-1',
-                    workspace_state: backendWorkspaceState,
+                    workspace_state: { ...backendWorkspaceState, summary: 'Backend workspace takes precedence' },
                 }),
             )
 
@@ -80,10 +80,12 @@ describe('ChatPage workspace state', () => {
 
         const sendButton = screen.getByLabelText('Send')
         await user.click(sendButton)
+        await user.click(screen.getByRole('button', { name: 'Show AI workspace' }))
 
         await waitFor(() => {
             expect(screen.getAllByText('Portfolio Analyst').length).toBeGreaterThan(0)
         })
+        expect(screen.getByText('Backend workspace takes precedence')).toBeVisible()
 
         await waitFor(() => {
             expect(screen.getAllByLabelText('Copilot status: Complete').length).toBeGreaterThan(0)
@@ -117,6 +119,7 @@ describe('ChatPage workspace state', () => {
 
         const sendButton = screen.getByLabelText('Send')
         await user.click(sendButton)
+        await user.click(screen.getByRole('button', { name: 'Show AI workspace' }))
 
         await waitFor(() => {
             expect(screen.getAllByText('Portfolio Analyst').length).toBeGreaterThan(0)
@@ -153,6 +156,8 @@ describe('ChatPage workspace state', () => {
 
         const sendButton = screen.getByLabelText('Send')
         await user.click(sendButton)
+        expect(await screen.findByText('I cannot answer that.')).toBeVisible()
+        await user.click(screen.getByRole('button', { name: 'Show AI workspace' }))
 
         await waitFor(() => {
             expect(screen.getAllByLabelText('Copilot status: Complete').length).toBeGreaterThan(0)

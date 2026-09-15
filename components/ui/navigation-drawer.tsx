@@ -37,50 +37,47 @@ function longestActiveIndex(items: NavItem[], pathname: string): number {
 
 export function NavigationDrawer({ items, open, onClose, brand }: NavigationDrawerProps) {
     const pathname = usePathname()
+    const dialogRef = useRef<HTMLDialogElement>(null)
     const closeButtonRef = useRef<HTMLButtonElement>(null)
-    const previouslyFocusedRef = useRef<HTMLElement | null>(null)
 
     useEffect(() => {
-        if (open) {
-            previouslyFocusedRef.current = document.activeElement as HTMLElement
-            document.body.style.overflow = 'hidden'
-            const timer = setTimeout(() => closeButtonRef.current?.focus(), 0)
-            return () => {
-                clearTimeout(timer)
-                document.body.style.overflow = ''
-            }
+        if (!open) return
+        const dialog = dialogRef.current
+        const previouslyFocused = document.activeElement as HTMLElement | null
+        const overflow = document.body.style.overflow
+        dialog?.showModal()
+        closeButtonRef.current?.focus()
+        document.body.style.overflow = 'hidden'
+        return () => {
+            dialog?.close()
+            document.body.style.overflow = overflow
+            if (previouslyFocused?.isConnected) previouslyFocused.focus()
         }
-        return undefined
     }, [open])
 
+    // Do not leave an invisible modal (and inert page) after crossing to the rail.
     useEffect(() => {
-        function handleKeyDown(event: KeyboardEvent) {
-            if (event.key === 'Escape' && open) {
-                onClose()
-            }
-        }
-        document.addEventListener('keydown', handleKeyDown)
-        return () => document.removeEventListener('keydown', handleKeyDown)
+        if (!open) return
+        const media = window.matchMedia('(min-width: 1280px)')
+        const closeOnDesktop = () => { if (media.matches) onClose() }
+        closeOnDesktop()
+        media.addEventListener('change', closeOnDesktop)
+        return () => media.removeEventListener('change', closeOnDesktop)
     }, [open, onClose])
-
-    useEffect(() => {
-        return () => {
-            if (previouslyFocusedRef.current && typeof previouslyFocusedRef.current.focus === 'function') {
-                previouslyFocusedRef.current.focus()
-            }
-        }
-    }, [])
 
     if (!open) return null
 
     return (
-        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Navigation">
-            <div
-                className="absolute inset-0 bg-primary-ink/40 backdrop-blur-sm"
-                aria-hidden="true"
-                onClick={onClose}
-            />
-            <div className="absolute right-0 top-0 h-full w-72 max-w-[85vw] bg-surface shadow-floating">
+        <dialog
+            ref={dialogRef}
+            aria-modal="true"
+            aria-label="Navigation"
+            onCancel={(event) => { event.preventDefault(); onClose() }}
+            onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); onClose() } }}
+            onClick={(event) => { if (event.target === event.currentTarget) onClose() }}
+            className="fixed inset-0 m-0 h-dvh max-h-none w-full max-w-none border-0 bg-transparent p-0 text-primary backdrop:bg-black/40"
+        >
+            <div className="absolute right-0 top-0 h-full w-72 max-w-[85vw] overflow-y-auto bg-surface shadow-floating">
                 <div className="flex items-center justify-between border-b border-hairline px-4 py-3">
                     <span className="font-editorial text-lg font-semibold text-primary">{brand}</span>
                     <button
@@ -88,7 +85,7 @@ export function NavigationDrawer({ items, open, onClose, brand }: NavigationDraw
                         type="button"
                         onClick={onClose}
                         aria-label="Close navigation"
-                        className="rounded-md p-2 text-secondary hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+                        className="flex min-h-11 min-w-11 items-center justify-center rounded-md p-2 text-secondary hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
                     >
                         <X size={20} aria-hidden="true" />
                     </button>
@@ -116,7 +113,7 @@ export function NavigationDrawer({ items, open, onClose, brand }: NavigationDraw
                     </ul>
                 </nav>
             </div>
-        </div>
+        </dialog>
     )
 }
 

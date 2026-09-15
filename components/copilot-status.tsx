@@ -2,41 +2,47 @@
 
 import type { CopilotStatus } from "@/lib/contracts/agent-events";
 
-import { Loader2, CheckCircle2, Search, ShieldCheck, Sparkles } from "lucide-react";
+import { Loader2, CheckCircle2, Search, ShieldCheck, Sparkles, AlertTriangle } from "lucide-react";
+
+// Presentation-only states; the shared event contract remains unchanged.
+export type CopilotPresentationStatus = CopilotStatus | "partial-error" | "error";
 
 const STATUS_CONFIG: Record<
-    CopilotStatus,
+    CopilotPresentationStatus,
     { label: string; dotClass: string; icon: React.ReactNode }
 > = {
-    analysing: { label: "Analysing", dotClass: "bg-blue-500", icon: <Loader2 size={14} className="animate-spin" aria-hidden="true" /> },
-    researching: { label: "Researching", dotClass: "bg-purple-500", icon: <Search size={14} aria-hidden="true" /> },
+    analysing: { label: "Analysing", dotClass: "text-forest", icon: <Loader2 size={14} className="motion-safe:animate-spin" aria-hidden="true" /> },
+    researching: { label: "Researching", dotClass: "text-forest", icon: <Search size={14} aria-hidden="true" /> },
     "cross-checking": {
         label: "Cross-checking",
-        dotClass: "bg-amber-500",
+        dotClass: "text-forest",
         icon: <ShieldCheck size={14} aria-hidden="true" />,
     },
     synthesizing: {
         label: "Synthesizing",
-        dotClass: "bg-emerald-500",
+        dotClass: "text-forest",
         icon: <Sparkles size={14} aria-hidden="true" />,
     },
-    complete: { label: "Complete", dotClass: "bg-emerald-600", icon: <CheckCircle2 size={14} aria-hidden="true" /> },
+    complete: { label: "Complete", dotClass: "text-forest", icon: <CheckCircle2 size={14} aria-hidden="true" /> },
+    "partial-error": { label: "Partial results", dotClass: "text-warning", icon: <AlertTriangle size={14} aria-hidden="true" /> },
+    error: { label: "Connection interrupted", dotClass: "text-error", icon: <AlertTriangle size={14} aria-hidden="true" /> },
 };
 
 type CopilotStatusProps = {
-    status: CopilotStatus;
+    status: CopilotPresentationStatus;
+    announce?: boolean;
 };
 
-export function CopilotStatusPill({ status }: CopilotStatusProps) {
+export function CopilotStatusPill({ status, announce = true }: CopilotStatusProps) {
     const config = STATUS_CONFIG[status];
     return (
         <div
-            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 shadow-sm dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            aria-live="polite"
+            className={`inline-flex items-center gap-2 rounded-md border border-hairline px-3 py-1.5 text-sm font-medium ${status === "partial-error" ? "bg-warning text-warning" : status === "error" ? "bg-error text-error" : "bg-surface text-primary"}`}
+            aria-live={announce ? "polite" : undefined}
             aria-label={`Copilot status: ${config.label}`}
         >
             <span
-                className={`inline-flex h-5 w-5 items-center justify-center rounded-full ${config.dotClass} text-white`}
+                className={`inline-flex h-5 w-5 shrink-0 items-center justify-center ${config.dotClass}`}
                 aria-hidden="true"
             >
                 {config.icon}

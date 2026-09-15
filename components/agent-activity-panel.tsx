@@ -1,61 +1,88 @@
 "use client";
 
+import { useEffect, useRef, useState } from "react";
 import { Maximize2, Minimize2 } from "lucide-react";
 import type { WorkspaceState } from "@/lib/contracts/agent-events";
 import { AgentCard } from "@/components/agent-card";
 import { ActivityFeed } from "@/components/activity-feed";
-import { CopilotStatusPill } from "@/components/copilot-status";
+import { CopilotStatusPill, type CopilotPresentationStatus } from "@/components/copilot-status";
 
 type AgentActivityPanelProps = {
     state: WorkspaceState;
     expanded?: boolean;
     onToggleExpand?: () => void;
+    /** Overrides only the presentation, never the observed agent state. */
+    presentationStatus?: CopilotPresentationStatus;
 };
 
 export function AgentActivityPanel({
     state,
     expanded = true,
     onToggleExpand,
+    presentationStatus,
 }: AgentActivityPanelProps) {
     const workingAgents = state.agents
         .filter((a) => a.status === "working")
         .slice(0, 3);
 
-    const prefersReducedMotion =
-        typeof window !== "undefined" &&
-        window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Portfolio may supply this runtime state although the shared contract omits it.
+    const runtimeStatus: string = state.copilotStatus;
+    const status = presentationStatus ?? (runtimeStatus === "partial-error" ? "partial-error" : state.copilotStatus);
+    const interrupted = status === "error" || status === "partial-error";
+    const summary = status === "error"
+        ? "The connection was interrupted. Analysis completion is not confirmed; any activity below is the last observed state."
+        : status === "partial-error"
+            ? "Some analysis is unavailable. Available results and the last observed agent states are shown below; the overall analysis is incomplete."
+            : state.summary;
+    const previous = useRef({ status, agents: state.agents, ids: new Set(state.activity.map((item) => item.id)) });
+    const [announcement, setAnnouncement] = useState("");
+
+    useEffect(() => {
+        const changes: string[] = [];
+        if (previous.current.status !== status) changes.push(`Copilot: ${status === "partial-error" ? "Partial results" : status === "error" ? "Connection interrupted" : status}.`);
+        const changedAgents = state.agents.filter((agent) => previous.current.agents.find((old) => old.name === agent.name)?.status !== agent.status);
+        if (changedAgents.length) changes.push(changedAgents.map((agent) => `${agent.name}: ${agent.status}`).join(". "));
+        const added = state.activity.filter((item) => !previous.current.ids.has(item.id));
+        if (added.length) {
+            const latest = added[added.length - 1];
+            changes.push(`${added.length} new activity update${added.length === 1 ? "" : "s"}. ${latest.agent}: ${latest.message.slice(0, 180)}`);
+        }
+        previous.current = { status, agents: state.agents, ids: new Set(state.activity.map((item) => item.id)) };
+        if (changes.length) setAnnouncement(changes.join(" "));
+    }, [status, state.agents, state.activity]);
 
     return (
-        <div className="flex h-full flex-col rounded-xl border border-slate-200 bg-slate-50 shadow-sm dark:border-slate-700 dark:bg-slate-950">
-            <div className="flex items-center justify-between gap-3 border-b border-slate-200 p-4 dark:border-slate-700">
-                <div>
-                    <h2 className="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+        <div className="flex h-full min-h-0 min-w-0 flex-col rounded-xl border border-hairline bg-canvas">
+            <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</p>
+            <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline p-4">
+                <div className="min-w-0 flex-1 basis-48">
+                    <h2 className="text-xl font-semibold text-primary">
                         AI Workspace
                     </h2>
-                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        {state.summary}
+                    <p className={`mt-2 text-sm leading-relaxed [overflow-wrap:anywhere] ${status === "error" ? "text-error" : status === "partial-error" ? "text-warning" : "text-secondary"}`}>
+                        {summary}
                     </p>
                 </div>
                 <div className="flex items-center gap-2">
-                    <CopilotStatusPill status={state.copilotStatus} />
+                    <CopilotStatusPill status={status} announce={false} />
                     {onToggleExpand && (
                         <button
                             type="button"
                             onClick={onToggleExpand}
-                            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-200 dark:text-slate-400 dark:hover:bg-slate-800"
+                            className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-secondary hover:bg-subtle"
                             aria-label={expanded ? "Collapse panel" : "Expand panel"}
+                            aria-expanded={expanded}
                         >
-                            {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+                            {expanded ? <Minimize2 size={16} aria-hidden="true" /> : <Maximize2 size={16} aria-hidden="true" />}
                         </button>
                     )}
                 </div>
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto p-4">
-                {!expanded && workingAgents.length > 0 && (
+            <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+                {!expanded && !interrupted && workingAgents.length > 0 && (
                     <div
-                        className="text-sm text-slate-700 dark:text-slate-200"
-                        aria-live="polite"
+                        className="text-sm text-primary"
                         aria-label={`Working now: ${workingAgents.map((a) => a.name).join(", ")}`}
                     >
                         <span className="font-medium">Working now:</span>{" "}
@@ -73,17 +100,17 @@ export function AgentActivityPanel({
 
                 {expanded && (
                     <div className="pt-2" data-testid="activity-section">
-                        <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                        <h3 className="mb-3 text-lg font-semibold text-primary">
                             Activity
                         </h3>
-                        <ActivityFeed items={state.activity} />
+                        <ActivityFeed items={state.activity} announce={false} />
                     </div>
                 )}
             </div>
 
-            {state.agents.length === 0 && (
+            {state.agents.length === 0 && !interrupted && (
                 <div className="flex flex-1 items-center justify-center p-6 text-center">
-                    <p className="text-sm text-slate-500 dark:text-slate-400">
+                    <p className="text-sm text-secondary">
                         Your AI team is standing by. Send a message to start the analysis.
                     </p>
                 </div>

@@ -3,12 +3,14 @@
 import { useState, useEffect, useRef, FormEvent } from 'react'
 
 import type { WorkspaceState, AgentEvent, CopilotStatus } from '@/lib/contracts/agent-events'
-import { buildWorkspaceState } from '@/lib/agent-mapping'
+import { buildWorkspaceState, getAllAgentNames } from '@/lib/agent-mapping'
 import { AIWorkspaceShell } from '@/components/ai-workspace-shell'
 import { AgentActivityPanel } from '@/components/agent-activity-panel'
 import type { ToolTrace } from '@/lib/orchestrator'
 import { subscribeToChatStream, type ChatStreamData } from '@/lib/sse-client'
 import { isStale } from '@/lib/freshness'
+import { LoadingIndicator } from '@/components/ui/loading-indicator'
+import { StatusMessage } from '@/components/ui/status-message'
 
 // ── types ─────────────────────────────────────────────────────────────────────
 
@@ -38,14 +40,6 @@ type Message = {
   ts?: string
 }
 
-type ChatResponse = {
-  ok: boolean
-  data?: ChatApiData
-  error?: { message: string }
-}
-
-const INTENT_KEYWORDS = ['portfolio', 'inflation', 'fund', 'stock', 'compare']
-
 // ── sub-components ─────────────────────────────────────────────────────────────
 
 function CitationChip({ citation }: { citation: Citation }) {
@@ -53,15 +47,16 @@ function CitationChip({ citation }: { citation: Citation }) {
   return (
     <span
       title={`${citation.section} · ${citation.factsheet_date}`}
-      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-xs ${stale
-        ? 'border-amber-200 bg-amber-50 text-amber-700'
-        : 'border-indigo-200 bg-indigo-50 text-indigo-700'
+      className={`inline-flex max-w-full flex-wrap items-center gap-x-2 rounded-md border px-2 py-1 text-xs [overflow-wrap:anywhere] ${stale
+        ? 'border-warning-ink/30 bg-warning-surface text-warning-ink'
+        : 'border-hairline bg-subtle text-secondary'
         }`}
     >
       <span className="font-mono">{citation.chunk_id}</span>
-      <span className={stale ? 'text-amber-400' : 'text-indigo-400'}>·</span>
+      <span aria-hidden="true">·</span>
       <span>{citation.section}</span>
-      {stale && <span>⚠</span>}
+      <time dateTime={citation.factsheet_date}>{citation.factsheet_date}</time>
+      {stale && <span>Older than 7 days</span>}
     </span>
   )
 }
@@ -75,17 +70,18 @@ function ChatBubble({ message }: { message: Message }) {
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div
-        className={`max-w-[80%] rounded-2xl px-4 py-3 ${isUser
-          ? 'bg-indigo-600 text-white'
-          : 'bg-white text-gray-900 shadow-sm ring-1 ring-gray-100'
+        className={`min-w-0 max-w-full px-4 py-4 sm:px-5 ${isUser
+          ? 'rounded-xl border border-hairline bg-subtle sm:max-w-[85%]'
+          : 'w-full border-l-2 border-forest/40'
           }`}
       >
+        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-secondary">{isUser ? 'You' : 'PF Copilot'}</p>
         {/* Content — preserve whitespace */}
-        <p className="whitespace-pre-wrap text-sm leading-relaxed">{message.content}</p>
+        <p className="whitespace-pre-wrap text-base leading-relaxed text-primary [overflow-wrap:anywhere]">{message.content}</p>
 
         {/* Citation chips */}
         {!isUser && message.citations && message.citations.length > 0 && (
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          <div aria-label="Sources" className="mt-4 flex flex-wrap gap-2 border-t border-hairline pt-3">
             {message.citations.map((c) => (
               <CitationChip key={c.chunk_id} citation={c} />
             ))}
@@ -94,26 +90,10 @@ function ChatBubble({ message }: { message: Message }) {
 
         {/* Freshness warning */}
         {hasStaleCitations && (
-          <p className="mt-2 text-xs text-amber-600">
+          <p className="mt-2 text-sm text-warning-ink">
             ⚠ Some cited factsheets are older than 7 days.
           </p>
         )}
-      </div>
-    </div>
-  )
-}
-
-function TypingIndicator() {
-  return (
-    <div className="flex justify-start">
-      <div className="flex items-center gap-1 rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-gray-100">
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            className="h-2 w-2 animate-bounce rounded-full bg-gray-400"
-            style={{ animationDelay: `${i * 0.15}s` }}
-          />
-        ))}
       </div>
     </div>
   )
@@ -123,62 +103,41 @@ function detectDevanagari(text: string): boolean {
   return /[\u0900-\u097F]/.test(text)
 }
 
-function detectIntent(text: string): string | null {
-  const lower = text.toLowerCase()
-  for (const keyword of INTENT_KEYWORDS) {
-    if (lower.includes(keyword)) return keyword
-  }
-  return null
-}
-
-function buildQueuedState(intent: string | null): WorkspaceState {
-  const agents: WorkspaceState['agents'] = [
-    { name: 'Portfolio Analyst', status: 'queued', currentTask: 'Queued for portfolio analysis', evidence: [], nextStep: 'Will activate if needed' },
-    { name: 'Inflation Analyst', status: 'queued', currentTask: 'Queued for inflation analysis', evidence: [], nextStep: 'Will activate if needed' },
-    { name: 'Performance Analyst', status: 'queued', currentTask: 'Queued for return analysis', evidence: [], nextStep: 'Will activate if needed' },
-    { name: 'Fund Research Agent', status: 'queued', currentTask: 'Queued for fund research', evidence: [], nextStep: 'Will activate if needed' },
-    { name: 'Risk Analyst', status: 'queued', currentTask: 'Queued for risk review', evidence: [], nextStep: 'Will activate if needed' },
-    { name: 'Copilot', status: 'working', currentTask: 'Understanding your question and routing to analysts', evidence: [], nextStep: 'Deliver final answer' },
-  ]
-
-  // Mark relevant agents as queued based on the detected intent.  If no intent
-  // is detected, everything remains queued so the panel still shows activity.
-  const relevant = new Set<string>()
-  if (intent === 'portfolio') {
-    relevant.add('Portfolio Analyst')
-    relevant.add('Performance Analyst')
-  } else if (intent === 'inflation') {
-    relevant.add('Inflation Analyst')
-    relevant.add('Performance Analyst')
-  } else if (intent === 'fund') {
-    relevant.add('Fund Research Agent')
-  } else if (intent === 'stock') {
-    relevant.add('Risk Analyst')
-  } else if (intent === 'compare') {
-    relevant.add('Fund Research Agent')
-    relevant.add('Risk Analyst')
-  }
-
-  const updatedAgents = agents.map((agent) => {
-    if (agent.name === 'Copilot') return agent
-    if (relevant.size > 0 && !relevant.has(agent.name)) {
-      return { ...agent, status: 'idle' as const, currentTask: 'Standing by' }
-    }
-    return agent
-  })
-
+function buildObservedState(): WorkspaceState {
   return {
     copilotStatus: 'analysing',
-    agents: updatedAgents,
-    activity: [
-      {
-        id: 'copilot-queued',
-        timestamp: new Date(),
-        agent: 'Copilot',
-        message: `Analysing your question${intent ? ` about ${intent}` : ''}`,
-      },
-    ],
-    summary: 'Your financial team · Preparing analysis',
+    agents: getAllAgentNames().map((name) => ({
+      name, status: 'idle', currentTask: 'No activity observed', evidence: [], nextStep: 'Awaiting an update',
+    })),
+    activity: [],
+    summary: 'Activity received for this question',
+  }
+}
+
+function applyObservedEvent(state: WorkspaceState, event: AgentEvent): WorkspaceState {
+  if (event.type === 'copilot_status') return { ...state, copilotStatus: event.status }
+  if (state.activity.some((item) => item.id === event.id)) return state
+
+  const message = event.type === 'agent_started' ? event.task
+    : event.type === 'agent_completed' ? event.summary
+      : event.type === 'finding_created' ? event.finding
+        : event.type === 'tool_called' ? `Started ${event.tool}`
+          : `${event.tool}: ${event.success ? 'result received' : 'result unavailable'}`
+  return {
+    ...state,
+    agents: state.agents.map((agent) => agent.name !== event.agent ? agent : {
+      ...agent,
+      status: event.type === 'agent_completed' ? 'complete'
+        : event.type === 'agent_started' || event.type === 'tool_called' ? 'working'
+          : event.type === 'tool_completed' ? 'waiting' : agent.status,
+      currentTask: message,
+      evidence: event.type === 'finding_created' ? [...agent.evidence, ...event.evidence] : agent.evidence,
+      nextStep: event.type === 'agent_completed' ? 'Awaiting the final response' : 'Awaiting an update',
+    }),
+    activity: [...state.activity, {
+      id: event.id, timestamp: event.timestamp, agent: event.agent, message,
+      evidence: event.type === 'finding_created' ? event.evidence : undefined,
+    }],
   }
 }
 
@@ -213,110 +172,130 @@ export default function ChatPage() {
   const [input, setInput] = useState('')
   const [language, setLanguage] = useState<SupportedLanguage>('en')
   const [loading, setLoading] = useState(false)
-  const [historyLoaded, setHistoryLoaded] = useState(false)
+  const [historyStatus, setHistoryStatus] = useState<'loading' | 'ready' | 'error'>('loading')
+  const [historyAttempt, setHistoryAttempt] = useState(0)
   const [workspaceState, setWorkspaceState] = useState<WorkspaceState | null>(null)
   const [panelExpanded, setPanelExpanded] = useState(true)
-  const [streamedEvents, setStreamedEvents] = useState<AgentEvent[]>([])
-  const [streaming, setStreaming] = useState(false)
+  const [transportError, setTransportError] = useState(false)
+  const [newContent, setNewContent] = useState(false)
+  const [replyNotice, setReplyNotice] = useState('')
   const streamCloseRef = useRef<(() => void) | null>(null)
-
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const requestRef = useRef(0)
+  const pendingRef = useRef(false)
+  const composingRef = useRef(false)
+  const nearEndRef = useRef(true)
+  const threadRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLTextAreaElement>(null)
 
-  // Load history on mount
+  // History retries are read-only. Sending waits for history so a late load cannot replace a new turn.
   useEffect(() => {
+    const controller = new AbortController()
     async function loadHistory() {
       try {
-        const res = await fetch('/api/chat')
+        const res = await fetch('/api/chat', { signal: controller.signal })
         const json = (await res.json()) as { ok: boolean; data?: { messages: Message[] } }
-        if (json.ok && json.data?.messages) {
+        if (!res.ok || !json.ok || !Array.isArray(json.data?.messages)) throw new Error('History unavailable')
+        if (!controller.signal.aborted) {
           setMessages(json.data.messages)
+          setHistoryStatus('ready')
         }
       } catch {
-        // silently ignore — history unavailable
-      } finally {
-        setHistoryLoaded(true)
+        if (!controller.signal.aborted) setHistoryStatus('error')
       }
     }
     void loadHistory()
+    return () => controller.abort()
+  }, [historyAttempt])
+
+  useEffect(() => () => {
+    requestRef.current += 1
+    streamCloseRef.current?.()
+    streamCloseRef.current = null
   }, [])
 
-  // Scroll to bottom whenever messages change
+  // Scroll only this region, never the whole page or a reader's position in history.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
+    const thread = threadRef.current
+    if (!thread) return
+    if (nearEndRef.current) thread.scrollTop = thread.scrollHeight
+    else setNewContent(true)
   }, [messages, loading])
 
-  async function sendMessage(e: FormEvent) {
+  useEffect(() => {
+    const textarea = inputRef.current
+    if (!textarea) return
+    textarea.style.height = 'auto'
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 160)}px`
+  }, [input])
+
+  function sendMessage(e: FormEvent) {
     e.preventDefault()
     const text = input.trim()
-    if (!text || loading) return
+    if (!text || pendingRef.current || historyStatus !== 'ready') return
 
+    const draft = input
+    const request = ++requestRef.current
+    pendingRef.current = true
+    setTransportError(false)
+    setReplyNotice('')
     setInput('')
     const userMsg: Message = { role: 'user', content: text }
     setMessages((prev) => [...prev, userMsg])
     setLoading(true)
-    setStreaming(true)
-    setStreamedEvents([])
-    setWorkspaceState(buildQueuedState(detectIntent(text)))
+    setWorkspaceState(null)
 
-    const closeStream = subscribeToChatStream(
-      '/api/chat/stream',
-      { message: text, language },
-      {
-        onEvent: (event) => {
-          setStreamedEvents((prev) => [...prev, event])
-        },
-        onStatusChange: (status: CopilotStatus) => {
-          setWorkspaceState((prev) =>
-            prev
-              ? {
-                ...prev,
-                copilotStatus: status,
-              }
-              : prev,
-          )
-        },
-        onComplete: (data: ChatStreamData) => {
-          const { assistant_message, tool_traces, citations, workspace_state } = data
-          setMessages((prev) => [
-            ...prev,
-            {
-              role: 'assistant',
-              content: assistant_message,
-              citations,
-              id: data.request_id,
-            },
-          ])
+    const active = () => requestRef.current === request && pendingRef.current
+    const finish = () => {
+      pendingRef.current = false
+      setLoading(false)
+      streamCloseRef.current?.()
+      streamCloseRef.current = null
+    }
+    const fail = () => {
+      if (!active()) return
+      setTransportError(true)
+      setInput(draft)
+      finish()
+    }
+    try {
+      const closeStream = subscribeToChatStream(
+        '/api/chat/stream',
+        { message: text, language },
+        {
+          onEvent: (event) => {
+            if (!active()) return
+            setWorkspaceState((prev) => applyObservedEvent(prev ?? buildObservedState(), event))
+          },
+          onStatusChange: (status: CopilotStatus) => {
+            if (!active()) return
+            setWorkspaceState((prev) => ({ ...(prev ?? buildObservedState()), copilotStatus: status }))
+          },
+          onComplete: (data: ChatStreamData) => {
+            if (!active()) return
+            const { assistant_message, tool_traces, citations, workspace_state } = data
+            setMessages((prev) => [...prev, {
+              role: 'assistant', content: assistant_message, citations, id: data.request_id,
+            }])
 
-          if (workspace_state) {
-            setWorkspaceState(workspace_state)
-          } else if (tool_traces && tool_traces.length > 0) {
-            setWorkspaceState(buildWorkspaceState(tool_traces, assistant_message, true))
-          } else {
-            setWorkspaceState(buildCompleteState(assistant_message))
-          }
-
-          setLoading(false)
-          setStreaming(false)
-          streamCloseRef.current = null
-          inputRef.current?.focus()
+            if (workspace_state) {
+              setWorkspaceState(workspace_state)
+            } else if (tool_traces && tool_traces.length > 0) {
+              setWorkspaceState(buildWorkspaceState(tool_traces, assistant_message, true))
+            } else {
+              setWorkspaceState(buildCompleteState(assistant_message))
+            }
+            setReplyNotice('Response received. Available in the conversation.')
+            finish()
+          },
+          onError: fail,
         },
-        onError: (error) => {
-          const fallback = error.message ?? 'Something went wrong. Please try again.'
-          setMessages((prev) => [
-            ...prev,
-            { role: 'assistant', content: fallback },
-          ])
-          setWorkspaceState(buildCompleteState(fallback))
-          setLoading(false)
-          setStreaming(false)
-          streamCloseRef.current = null
-          inputRef.current?.focus()
-        },
-      },
-    )
-
-    streamCloseRef.current = closeStream
+      )
+      // Also handle a synchronous callback without leaving a stale subscription behind.
+      if (active()) streamCloseRef.current = closeStream
+      else closeStream()
+    } catch {
+      fail()
+    }
   }
 
   // Auto-grow textarea and auto-detect language from user input
@@ -325,13 +304,11 @@ export default function ChatPage() {
     setInput(next)
     const detected = detectDevanagari(next) ? 'hi-en' : 'en'
     if (detected !== language) setLanguage(detected)
-    e.target.style.height = 'auto'
-    e.target.style.height = `${Math.min(e.target.scrollHeight, 160)}px`
   }
 
   // Submit on Enter (Shift+Enter = newline)
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !composingRef.current && !e.nativeEvent.isComposing && e.keyCode !== 229) {
       e.preventDefault()
       void sendMessage(e as unknown as FormEvent)
     }
@@ -340,19 +317,22 @@ export default function ChatPage() {
   const chatThread = (
     <>
       {/* Header */}
-      <header className="flex items-center justify-between border-b border-gray-200 bg-white px-4 py-3 shadow-sm">
+      <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-hairline px-4 py-4 sm:px-6">
         <div>
-          <h1 className="text-base font-semibold text-gray-900">PF Copilot</h1>
-          <p className="text-xs text-gray-500">Educational only · Not investment advice</p>
+          <h1 className="font-editorial text-3xl text-primary">PF Copilot</h1>
+          <p className="mt-1 text-sm text-secondary">A closer look at your finances.</p>
         </div>
-        <div className="flex items-center gap-3">
-          <div className="flex items-center rounded-lg border border-gray-200 bg-gray-50 p-0.5">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <div role="group" aria-label="Response language" className="flex items-center rounded-lg border border-control p-0.5">
             <button
               type="button"
               onClick={() => setLanguage('en')}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${language === 'en'
-                ? 'bg-white text-indigo-700 shadow-sm'
-                : 'text-gray-500 hover:text-gray-700'
+              aria-label="English"
+              aria-pressed={language === 'en'}
+              disabled={loading}
+              className={`min-h-11 rounded-md px-3 text-sm font-medium ${language === 'en'
+                ? 'bg-forest-subtle text-forest'
+                : 'text-secondary hover:bg-subtle'
                 }`}
             >
               EN
@@ -360,9 +340,12 @@ export default function ChatPage() {
             <button
               type="button"
               onClick={() => setLanguage('hi-en')}
-              className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${language === 'hi-en'
-                ? 'bg-white text-indigo-700 shadow-sm'
-                : 'text-gray-500 hover:text-gray-700'
+              aria-label="Hindi-English"
+              aria-pressed={language === 'hi-en'}
+              disabled={loading}
+              className={`min-h-11 rounded-md px-3 text-sm font-medium ${language === 'hi-en'
+                ? 'bg-forest-subtle text-forest'
+                : 'text-secondary hover:bg-subtle'
                 }`}
             >
               हिंदी
@@ -370,13 +353,13 @@ export default function ChatPage() {
           </div>
           <a
             href="/chat/audit"
-            className="text-xs text-indigo-600 underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 items-center text-forest underline"
           >
             Audit log
           </a>
           <a
             href="/onboarding"
-            className="text-xs text-indigo-600 underline-offset-2 hover:underline"
+            className="inline-flex min-h-11 items-center text-forest underline"
           >
             Edit profile
           </a>
@@ -384,21 +367,43 @@ export default function ChatPage() {
       </header>
 
       {/* Messages */}
-      <main className="flex-1 overflow-y-auto px-4 py-4">
-        <div className="mx-auto flex max-w-2xl flex-col gap-3">
+      <div
+        ref={threadRef}
+        role="region"
+        aria-label="Conversation"
+        aria-busy={loading || historyStatus === 'loading'}
+        tabIndex={0}
+        onScroll={(event) => {
+          const thread = event.currentTarget
+          nearEndRef.current = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80
+          if (nearEndRef.current) setNewContent(false)
+        }}
+        className="min-h-24 flex-1 overflow-y-auto overscroll-contain px-4 py-6 sm:px-6"
+      >
+        <div className="mx-auto flex max-w-[70ch] flex-col gap-6">
+          {historyStatus === 'loading' && <LoadingIndicator label="Loading conversation…" />}
+          {historyStatus === 'error' && (
+            <StatusMessage tone="error" title="Conversation history is unavailable">
+              <p>Your draft is still here. Load history before sending a new message.</p>
+              <button type="button" className="mt-3 min-h-11 rounded-md border border-control px-4 py-2 font-semibold" onClick={() => {
+                setHistoryStatus('loading')
+                setHistoryAttempt((attempt) => attempt + 1)
+              }}>Retry history</button>
+            </StatusMessage>
+          )}
           {/* Empty state */}
-          {historyLoaded && messages.length === 0 && (
-            <div className="mt-16 flex flex-col items-center gap-3 text-center">
-              <div className="text-3xl">💰</div>
-              <h2 className="text-lg font-semibold text-gray-800">
+          {historyStatus === 'ready' && messages.length === 0 && (
+            <div className="my-6 flex flex-col items-start gap-4 border-l-2 border-forest pl-5 sm:my-12">
+              <p className="text-xs font-semibold uppercase tracking-widest text-forest">Your research desk</p>
+              <h2 className="font-editorial text-2xl text-primary">
                 Ask me about your portfolio
               </h2>
-              <p className="max-w-sm text-sm text-gray-500">
+              <p className="max-w-prose text-base leading-relaxed text-secondary">
                 Try: &ldquo;What does my portfolio look like?&rdquo;,
                 &ldquo;What&apos;s my real return on Parag Parikh Flexi?&rdquo;, or
                 &ldquo;Explain the expense ratio of HDFC Top 100.&rdquo;
               </p>
-              <p className="mt-1 rounded bg-yellow-50 px-3 py-1.5 text-xs text-yellow-800">
+              <p className="text-sm text-secondary">
                 I explain. I don&apos;t advise. Always verify with your financial advisor.
               </p>
             </div>
@@ -408,59 +413,66 @@ export default function ChatPage() {
             <ChatBubble key={msg.id ?? i} message={msg} />
           ))}
 
-          {loading && <TypingIndicator />}
-
-          {streaming && streamedEvents.length > 0 && (
-            <div className="flex justify-start">
-              <div className="max-w-[80%] rounded-2xl bg-white px-4 py-3 text-xs text-gray-500 shadow-sm ring-1 ring-gray-100">
-                <p className="font-medium text-indigo-700">Analyst activity</p>
-                <ul className="mt-1 space-y-0.5">
-                  {streamedEvents.slice(-5).map((ev, i) => (
-                    <li key={`${('id' in ev ? ev.id : i) ?? i}-${i}`}>
-                      {'agent' in ev ? ev.agent : 'Copilot'}: {ev.type.replace(/_/g, ' ')}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-          )}
-          <div ref={bottomRef} />
         </div>
-      </main>
+      </div>
 
       {/* Input */}
-      <footer className="border-t border-gray-200 bg-white px-4 py-3">
+      <footer className="shrink-0 border-t border-hairline bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
+        <div className="mx-auto mb-3 max-w-[40rem] space-y-3">
+          {newContent && <button type="button" className="min-h-11 rounded-md border border-control px-4 py-2 text-sm font-semibold text-forest" onClick={() => {
+            const thread = threadRef.current
+            if (thread) thread.scrollTop = thread.scrollHeight
+            nearEndRef.current = true
+            setNewContent(false)
+          }}>New content · Jump to latest</button>}
+          {loading && <LoadingIndicator label="Waiting for the response…" />}
+          <p role="status" aria-live="polite" className="sr-only">{replyNotice}</p>
+          {transportError && (
+            <StatusMessage tone="error" title="The response was interrupted">
+              Your message may already have been saved, but a final response was not confirmed. Your text is restored below. Nothing will be resent automatically; sending again may create a duplicate.
+            </StatusMessage>
+          )}
+          <label htmlFor="chat-message" className="block text-sm font-semibold text-primary">Your question</label>
+        </div>
         <form
           onSubmit={(e) => void sendMessage(e)}
-          className="mx-auto flex max-w-2xl items-end gap-2"
+          className="mx-auto flex max-w-[40rem] items-end gap-2"
         >
           <textarea
+            id="chat-message"
             ref={inputRef}
+            aria-describedby="composer-help"
+            onCompositionStart={() => { composingRef.current = true }}
+            onCompositionEnd={() => { composingRef.current = false }}
             value={input}
             onChange={handleInputChange}
             onKeyDown={handleKeyDown}
             placeholder="Ask about your portfolio…"
             rows={1}
-            disabled={loading}
-            className="flex-1 resize-none rounded-xl border border-gray-200 bg-gray-50 px-4 py-2.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-indigo-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:opacity-50"
+            readOnly={loading}
+            className="min-h-12 min-w-0 flex-1 resize-none rounded-lg border border-control bg-canvas px-4 py-3 text-base leading-relaxed text-primary placeholder:text-secondary read-only:bg-subtle"
           />
           <button
             type="submit"
-            disabled={loading || !input.trim()}
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-600 text-white transition-colors hover:bg-indigo-700 disabled:opacity-40"
+            disabled={loading || historyStatus !== 'ready' || !input.trim()}
+            className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg bg-forest px-3 text-forest-contrast hover:opacity-90 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-secondary"
             aria-label="Send"
           >
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 20 20"
               fill="currentColor"
-              className="h-4 w-4"
+              className="h-5 w-5"
+              aria-hidden="true"
             >
               <path d="M3.105 2.289a.75.75 0 00-.826.95l1.414 4.925A1.5 1.5 0 005.135 9.25h6.115a.75.75 0 010 1.5H5.135a1.5 1.5 0 00-1.442 1.086l-1.414 4.926a.75.75 0 00.826.95 28.896 28.896 0 0015.293-7.154.75.75 0 000-1.115A28.897 28.897 0 003.105 2.289z" />
             </svg>
           </button>
         </form>
-        <p className="mt-1.5 text-center text-xs text-gray-400">
+        <p id="composer-help" className="mx-auto mt-2 max-w-[40rem] text-xs text-secondary">
+          {loading ? 'Wait for this response before sending another message.' : historyStatus !== 'ready' ? 'Load conversation history before sending. You can draft your question now.' : 'Enter to send · Shift+Enter for a new line'}
+        </p>
+        <p className="mx-auto mt-2 max-w-[40rem] text-xs text-secondary">
           Educational only · Not financial advice · Verify with your advisor
         </p>
       </footer>
@@ -474,17 +486,17 @@ export default function ChatPage() {
           <AgentActivityPanel
             state={workspaceState}
             expanded={panelExpanded}
+            presentationStatus={transportError ? 'error' : undefined}
             onToggleExpand={() => setPanelExpanded((p) => !p)}
           />
         ) : (
-          <div className="flex h-full flex-col items-center justify-center gap-3 rounded-xl border border-slate-200 bg-slate-50 p-6 text-center dark:border-slate-700 dark:bg-slate-950">
-            <div className="text-3xl">🤖</div>
+          <div className="flex h-full flex-col justify-center rounded-xl border border-hairline bg-canvas p-6">
             <div>
-              <h2 className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                Your AI team is standing by
+              <h2 className="font-editorial text-xl text-primary">
+                {transportError ? 'Connection interrupted' : loading ? 'Awaiting activity' : 'Your AI team is standing by'}
               </h2>
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                Send a message to start the analysis.
+              <p className="mt-3 text-sm leading-relaxed text-secondary">
+                {transportError ? 'No agent activity was received before the interruption.' : loading ? 'Only activity received from this request will appear here.' : 'Send a question to see observed activity and source evidence here.'}
               </p>
             </div>
           </div>

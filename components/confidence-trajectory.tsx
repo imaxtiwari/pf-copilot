@@ -31,13 +31,9 @@ interface ConfidenceTrajectoryProps {
 }
 
 function TrajectoryDot(props: { cx?: number; cy?: number; payload?: TrajectoryPoint }) {
-  const { cx, cy, payload } = props
-  let fill = '#ef4444' // red for < 50
-  if (payload && payload.confidenceScore >= 70) fill = '#22c55e' // green
-  else if (payload && payload.confidenceScore >= 50) fill = '#eab308' // yellow
-
+  const { cx, cy } = props
   return (
-    <Dot cx={cx} cy={cy} r={6} fill={fill} stroke="#fff" strokeWidth={2} />
+    <Dot cx={cx} cy={cy} r={5} fill="var(--forest)" stroke="var(--surface)" strokeWidth={2} />
   )
 }
 
@@ -45,17 +41,17 @@ function TrajectoryTooltip({ active, payload }: { active?: boolean; payload?: Ar
   if (active && payload && payload.length) {
     const point = payload[0].payload
     return (
-      <div className="bg-white p-3 border border-gray-200 rounded shadow-md text-sm text-gray-800 space-y-1">
+      <div className="bg-surface p-3 border border-hairline rounded-lg text-sm text-primary space-y-1">
         <p className="font-semibold mb-2">Cycle {point.revisionCycle}</p>
         <p>Confidence: <span className="font-medium">{point.confidenceScore.toFixed(1)}</span></p>
         <p>Outcome: <span className="font-medium">{point.outcome}</span></p>
-        <div className="pt-2 mt-2 border-t border-gray-100">
-          <p className="text-xs text-gray-500 mb-1">ARIA Faults:</p>
-          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-xs">
-            <span className="text-red-600">Critical: {point.ariaFaults.CRITICAL}</span>
-            <span className="text-orange-500">Major: {point.ariaFaults.MAJOR}</span>
-            <span className="text-yellow-600">Minor: {point.ariaFaults.MINOR}</span>
-            <span className="text-blue-500">Obs: {point.ariaFaults.OBSERVATION}</span>
+        <div className="pt-2 mt-2 border-t border-hairline">
+          <p className="text-xs text-secondary mb-1">ARIA Faults:</p>
+          <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm tabular-nums text-secondary">
+            <span>Critical: {point.ariaFaults.CRITICAL}</span>
+            <span>Major: {point.ariaFaults.MAJOR}</span>
+            <span>Minor: {point.ariaFaults.MINOR}</span>
+            <span>Observations: {point.ariaFaults.OBSERVATION}</span>
           </div>
         </div>
       </div>
@@ -70,80 +66,95 @@ export function ConfidenceTrajectory({ pipelineRunId }: ConfidenceTrajectoryProp
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    let active = true
+    const controller = new AbortController()
+    setLoading(true)
+    setError(null)
+    setData([])
     const fetchTrajectory = async () => {
       try {
-        const res = await fetch(`/api/pipeline/${pipelineRunId}/trajectory`)
+        const res = await fetch(`/api/pipeline/${pipelineRunId}/trajectory`, { signal: controller.signal })
         if (!res.ok) throw new Error('Failed to load trajectory data')
         const json = await res.json()
-        setData(json.trajectory || [])
-      } catch (err: any) {
-        setError(err.message)
+        if (active) setData(json.trajectory || [])
+      } catch (err: unknown) {
+        if (active) setError(err instanceof Error ? err.message : 'Failed to load trajectory data')
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
 
-    fetchTrajectory()
+    void fetchTrajectory()
+    return () => {
+      active = false
+      controller.abort()
+    }
   }, [pipelineRunId])
 
   if (loading) {
     return (
-      <div className="w-full h-64 rounded-xl bg-gray-100 animate-pulse" />
+      <div role="status" className="w-full rounded-xl border border-hairline bg-subtle p-5 text-sm text-secondary">Loading confidence trajectory…</div>
     )
   }
 
   if (error) {
-    return <div className="text-red-500 text-sm">Error loading trajectory: {error}</div>
+    return <div role="alert" className="rounded-lg border border-hairline bg-error p-4 text-error text-sm">Error loading trajectory: {error}</div>
   }
 
   if (data.length === 0) {
-    return <div className="text-gray-500 text-sm">No draft data available yet.</div>
+    return <div className="rounded-lg border border-hairline bg-surface p-4 text-secondary text-sm">No draft data available yet.</div>
   }
 
   const finalPoint = data[data.length - 1]
-  const isConverged = finalPoint.outcome === 'APPROVED'
-  const isDiverged = data.length >= 3 && data[data.length - 1].confidenceScore < data[data.length - 2].confidenceScore
-
-  const outcomeColors: Record<string, string> = {
-    APPROVED: 'bg-green-100 text-green-800',
-    DEADLOCK: 'bg-red-100 text-red-700',
-    FAILED: 'bg-red-100 text-red-700',
-    IN_PROGRESS: 'bg-blue-100 text-blue-700',
-    REVISION: 'bg-yellow-100 text-yellow-700'
+  const outcomeColors: Record<TrajectoryPoint['outcome'], string> = {
+    APPROVED: 'bg-subtle text-primary',
+    DEADLOCK: 'bg-warning text-warning',
+    FAILED: 'bg-error text-error',
+    IN_PROGRESS: 'bg-forest-subtle text-forest',
+    REVISION: 'bg-warning text-warning'
+  }
+  const outcomeSummary: Record<TrajectoryPoint['outcome'], string> = {
+    APPROVED: `Pipeline converged in ${data.length} recorded cycles`,
+    DEADLOCK: `Pipeline deadlocked at cycle ${finalPoint.revisionCycle}`,
+    FAILED: `Pipeline failed at cycle ${finalPoint.revisionCycle}`,
+    IN_PROGRESS: `Pipeline in progress (Cycle ${finalPoint.revisionCycle})`,
+    REVISION: `Revision requested at cycle ${finalPoint.revisionCycle}`,
   }
 
   return (
-    <div className="w-full bg-white rounded-xl border p-5 shadow-sm">
-      <div className="flex items-center justify-between mb-6">
-        <h3 className="font-semibold text-lg text-gray-900">Confidence Trajectory</h3>
-        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${outcomeColors[finalPoint.outcome] ?? 'bg-gray-100 text-gray-700'}`}>
+    <div className="min-w-0 w-full bg-surface rounded-xl border border-hairline p-4 sm:p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h3 className="font-semibold text-xl text-primary">Confidence Trajectory</h3>
+        <span className={`inline-flex items-center px-2.5 py-1 rounded-md text-xs font-medium ${outcomeColors[finalPoint.outcome]}`}>
           {finalPoint.outcome}
         </span>
       </div>
-      
-      <div className="h-64 w-full">
+
+      <p className="mb-4 text-sm text-secondary">Recorded simulation confidence, not a prediction of investment returns. Exact observations are listed below.</p>
+      <div className="h-64 w-full" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
-            <XAxis 
-              dataKey="revisionCycle" 
+          <LineChart accessibilityLayer={false} data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--hairline)" />
+            <XAxis
+              dataKey="revisionCycle"
               tickFormatter={(val) => `v${val}`}
-              tick={{ fontSize: 12, fill: '#6b7280' }}
+              tick={{ fontSize: 12, fill: 'var(--secondary-ink)' }}
               axisLine={false}
               tickLine={false}
             />
-            <YAxis 
-              domain={[0, 100]} 
-              tick={{ fontSize: 12, fill: '#6b7280' }}
+            <YAxis
+              domain={[0, 100]}
+              tick={{ fontSize: 12, fill: 'var(--secondary-ink)' }}
               axisLine={false}
               tickLine={false}
             />
             <Tooltip content={<TrajectoryTooltip />} cursor={{ strokeDasharray: '3 3' }} />
-            <ReferenceLine y={60} stroke="#9ca3af" strokeDasharray="4 4" label={{ position: 'insideTopLeft', value: 'Approval Min (60)', fill: '#9ca3af', fontSize: 10 }} />
-            <Line 
-              type="monotone" 
-              dataKey="confidenceScore" 
-              stroke="#3b82f6" 
+            <ReferenceLine y={60} stroke="var(--control-border)" strokeDasharray="4 4" label={{ position: 'insideTopLeft', value: 'Approval Min (60)', fill: 'var(--secondary-ink)', fontSize: 12 }} />
+            <Line
+              type="linear"
+              isAnimationActive={false}
+              dataKey="confidenceScore"
+              stroke="var(--forest)"
               strokeWidth={2}
               dot={<TrajectoryDot />}
               activeDot={{ r: 8 }}
@@ -152,16 +163,31 @@ export function ConfidenceTrajectory({ pipelineRunId }: ConfidenceTrajectoryProp
         </ResponsiveContainer>
       </div>
 
-      <div className="mt-4 text-center text-sm">
-        {isConverged ? (
-          <p className="text-green-600 font-medium">Pipeline converged in {data.length} cycles</p>
-        ) : isDiverged ? (
-          <p className="text-red-500 font-medium">Pipeline is diverging at cycle {data.length}</p>
-        ) : finalPoint.outcome === 'DEADLOCK' ? (
-          <p className="text-red-600 font-medium">Pipeline deadlocked at cycle {data.length}</p>
-        ) : (
-          <p className="text-gray-500">Pipeline in progress (Cycle {data.length})</p>
-        )}
+      <p className="mt-4 text-sm text-secondary">{outcomeSummary[finalPoint.outcome]}</p>
+      <p className="mt-2 text-sm text-secondary">Displayed approval reference: 60.</p>
+      <div role="region" aria-label="Confidence trajectory observations" tabIndex={0} className="mt-4 overflow-x-auto rounded-lg border border-hairline">
+        <table className="w-full text-sm tabular-nums text-primary">
+          <caption className="p-3 text-left text-secondary">Exact recorded cycles, confidence scores, ARIA faults and outcomes.</caption>
+          <thead className="bg-subtle text-left">
+            <tr>
+              {['Cycle', 'Confidence', 'Critical', 'Major', 'Minor', 'Observations', 'Outcome', 'Timestamp'].map((label) => <th key={label} scope="col" className="p-3">{label}</th>)}
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((point, index) => (
+              <tr key={`${point.revisionCycle}-${index}`} className="border-t border-hairline">
+                <th scope="row" className="p-3 text-right">{point.revisionCycle}</th>
+                <td className="p-3 text-right">{point.confidenceScore}</td>
+                <td className="p-3 text-right">{point.ariaFaults.CRITICAL}</td>
+                <td className="p-3 text-right">{point.ariaFaults.MAJOR}</td>
+                <td className="p-3 text-right">{point.ariaFaults.MINOR}</td>
+                <td className="p-3 text-right">{point.ariaFaults.OBSERVATION}</td>
+                <td className="p-3">{point.outcome}</td>
+                <td className="p-3"><time dateTime={point.timestamp}>{point.timestamp}</time></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
     </div>
   )

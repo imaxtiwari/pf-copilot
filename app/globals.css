@@ -1,5 +1,27 @@
 @import "tailwindcss";
 
+/* Register semantic colors with Tailwind so variants and opacity modifiers
+   generate real utilities too (plain @layer classes do not register tokens). */
+@theme inline {
+    --color-canvas: var(--canvas);
+    --color-surface: var(--surface);
+    --color-subtle: var(--subtle-surface);
+    --color-primary: var(--primary-ink);
+    --color-primary-ink: var(--primary-ink);
+    --color-secondary: var(--secondary-ink);
+    --color-hairline: var(--hairline);
+    --color-control: var(--control-border);
+    --color-forest: var(--forest);
+    --color-forest-contrast: var(--forest-contrast);
+    --color-forest-subtle: var(--forest-subtle);
+    --color-warning-ink: var(--warning-ink);
+    --color-warning-surface: var(--warning-surface);
+    --color-error-ink: var(--error-ink);
+    --color-error-surface: var(--error-surface);
+    --color-info-ink: var(--info-ink);
+    --color-info-surface: var(--info-surface);
+}
+
 @layer base {
     :root {
         /* Financial Fieldbook — warm neutral editorial palette */

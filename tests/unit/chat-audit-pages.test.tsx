@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import ChatAuditPage from '@/app/chat/audit/page'
 import SafetyAuditPage from '@/app/chat/audit/safety/page'
+import { AuditTable } from '@/components/audit-table'
 
 const fetchMock = vi.fn<typeof fetch>()
 const timestamp = '2026-08-12T10:30:00.000Z'
@@ -53,6 +54,48 @@ function safety(flags = [flag]) {
     return response({ ok: true, data: { flags, pagination: { page: 1, pageSize: 100, total: flags.length, hasNext: false } } })
 }
 
+describe('Dormant audit table', () => {
+    it('preserves the optional run URL, log envelope and full metadata in a keyboard-scrollable table', async () => {
+        const user = userEvent.setup()
+        const payloadHash = 'hash-' + 'h'.repeat(140)
+        fetchMock.mockResolvedValueOnce(response({
+            logs: [{
+                log_id: 'log-1', timestamp, agent_id: 'ORACLE', action_type: 'ORACLE_CROSS_RUN_ANOMALY',
+                visualMessage: 'Recorded cross-run anomaly', oracle_confidence: 81.125, payload_hash: payloadHash,
+            }, {
+                log_id: 'log-2', timestamp, agent_id: 'SOMA', action_type: 'SOURCE_CHECK', payload_hash: 'second-hash',
+            }]
+        }))
+        render(<AuditTable pipelineRunId="synthetic-run" />)
+        expect(screen.getByRole('status')).toHaveTextContent('Loading audit trail')
+        const table = await screen.findByRole('table', { name: /Audit trail — recorded agent actions/ })
+        const region = screen.getByRole('region', { name: 'Audit trail table' })
+        expect(region).toHaveAttribute('tabindex', '0')
+        await user.tab()
+        expect(region).toHaveFocus()
+        expect(within(table).getAllByRole('columnheader')).toHaveLength(5)
+        expect(within(table).getByRole('rowheader', { name: 'ORACLE' })).toBeVisible()
+        expect(within(table).getByText('Recorded cross-run anomaly')).toBeVisible()
+        expect(within(table).getByText('81.125')).toBeVisible()
+        expect(within(table).getByText('—')).toBeVisible()
+        expect(within(table).getByText(payloadHash)).toBeVisible()
+        expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/audit?pipeline_run_id=synthetic-run')
+    })
+
+    it('preserves the default URL and distinguishes unavailable logs from an empty result', async () => {
+        fetchMock.mockResolvedValueOnce(response({ ok: false }, 404))
+        const { unmount } = render(<AuditTable />)
+        expect(await screen.findByRole('alert')).toHaveTextContent('Unable to load the audit trail.')
+        expect(screen.queryByText('No audit logs found.')).not.toBeInTheDocument()
+        expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/audit')
+        unmount()
+        fetchMock.mockResolvedValueOnce(response({ logs: [] }))
+        render(<AuditTable />)
+        expect(await screen.findByText('No audit logs found.')).toBeVisible()
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+})
+
 describe('Safety audit', () => {
     it('loads only the existing user-scoped up-to-100 read and renders complete flags without actions', async () => {
         const pending = deferred<Response>()
@@ -75,7 +118,7 @@ describe('Safety audit', () => {
         expect(container.querySelector('time')).toHaveAttribute('datetime', timestamp)
         expect(screen.getByRole('link', { name: 'Back to chat audit' })).toHaveAttribute('href', '/chat/audit')
         expect(screen.queryByRole('button')).not.toBeInTheDocument()
-        expect(screen.queryByRole('main')).not.toBeInTheDocument()
+        expect(screen.getAllByRole('main')).toHaveLength(1)
         expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/chat/audit/safety?pageSize=100')
     })
 

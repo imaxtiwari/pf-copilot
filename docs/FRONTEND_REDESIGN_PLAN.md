@@ -1,5 +1,7 @@
 # PF Copilot — frontend audit and redesign plan
 
+> **Implementation verification update — 15 September 2026:** all nine active screens are accounted for. Final scoped regression fixes and automated verification are complete, with conditional manual/authenticated acceptance remaining. See [FRONTEND_REDESIGN_VERIFICATION.md](FRONTEND_REDESIGN_VERIFICATION.md) for the authoritative results: lint/type/build pass, 445 focused tests pass, 17 isolated Chromium checks pass, and separate broad-suite database blockers. Historical “not implemented / nothing executed” statements below describe the original planning audit, not the current application. The report explicitly records unverified portfolio browser data, manual accessibility/visual gaps, fixed rather than collapsible desktop rail, and deferred issues.
+
 ## 1. Goal and scope
 
 Redesign the existing application as a refined, minimalist financial editorial workspace: warm paper surfaces, deep ink, restrained forest accents, readable typography, disciplined financial tables, and transparent evidence. Preserve every mounted flow, the existing technology stack, educational safeguards, and backend contracts.

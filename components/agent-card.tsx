@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useId, useState } from "react";
 import { ChevronDown, ChevronRight } from "lucide-react";
 import type { AgentState } from "@/lib/contracts/agent-events";
 import { AgentAvatar } from "@/components/agent-avatar";
@@ -13,27 +13,27 @@ const STATUS_STYLES: Record<
     working: {
         label: "Working",
         badge:
-            "bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-200",
+            "bg-forest-subtle text-forest",
     },
     complete: {
         label: "Complete",
         badge:
-            "bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-200",
+            "bg-subtle text-primary",
     },
     queued: {
         label: "Queued",
         badge:
-            "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300",
+            "bg-subtle text-secondary",
     },
     waiting: {
         label: "Waiting",
         badge:
-            "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-200",
+            "bg-warning text-warning",
     },
     idle: {
         label: "Idle",
         badge:
-            "bg-slate-100 text-slate-500 dark:bg-slate-800 dark:text-slate-400",
+            "bg-subtle text-secondary",
     },
 };
 
@@ -42,63 +42,54 @@ type AgentCardProps = {
     defaultExpanded?: boolean;
 };
 
-function getInitialReducedMotion() {
-    if (typeof window === 'undefined') return false;
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-}
-
 export function AgentCard({ agent, defaultExpanded = false }: AgentCardProps) {
     const [expanded, setExpanded] = useState(defaultExpanded);
-    const [prefersReducedMotion, setPrefersReducedMotion] = useState(getInitialReducedMotion);
+    const detailsId = useId();
     const statusStyle = STATUS_STYLES[agent.status];
-
-    useEffect(() => {
-        const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-        const handler = (e: MediaQueryListEvent) => setPrefersReducedMotion(e.matches);
-        mq.addEventListener('change', handler);
-        return () => mq.removeEventListener('change', handler);
-    }, []);
+    const progress = typeof agent.progress === "number" && Number.isFinite(agent.progress)
+        && agent.progress >= 0 && agent.progress <= 100 ? agent.progress : undefined;
 
     return (
         <div
-            className={`rounded-lg border bg-white p-3 shadow-sm transition dark:border-slate-700 dark:bg-slate-900 ${agent.status === "working"
-                ? "border-blue-200 ring-1 ring-blue-100 dark:border-blue-800 dark:ring-blue-900"
-                : "border-slate-200"
+            className={`min-w-0 rounded-lg border bg-surface p-3 ${agent.status === "working"
+                ? "border-forest"
+                : "border-hairline"
                 }`}
         >
             <button
                 type="button"
                 onClick={() => setExpanded((e) => !e)}
-                className="flex w-full items-center gap-3 text-left"
+                className="flex min-h-11 w-full items-start gap-2 rounded-md text-left"
                 aria-expanded={expanded}
+                aria-controls={detailsId}
                 aria-label={`${agent.name} card, ${statusStyle.label}`}
                 data-agent-card={agent.name}
             >
                 <AgentAvatar name={agent.name} size="sm" />
                 <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-semibold text-slate-800 dark:text-slate-100">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-primary [overflow-wrap:anywhere]">
                             {agent.name}
                         </span>
                         <span
-                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${statusStyle.badge}`}
+                            className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${statusStyle.badge}`}
                         >
                             {statusStyle.label}
                         </span>
                     </div>
-                    <p className="truncate text-xs text-slate-500 dark:text-slate-400">
+                    <p className="mt-1 text-sm leading-relaxed text-secondary [overflow-wrap:anywhere]">
                         {agent.currentTask}
                     </p>
-                    {typeof agent.progress === "number" && (
-                        <div className="mt-1.5 h-1 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-                            <div
-                                className="h-full rounded-full bg-blue-500 transition-all duration-500"
-                                style={{ width: `${agent.progress}%` }}
-                            />
-                        </div>
+                    {progress !== undefined && (
+                        <span className="mt-2 block text-xs tabular-nums text-secondary">
+                            Reported progress: {progress}%
+                            <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-subtle" aria-hidden="true">
+                                <span className="block h-full rounded-full bg-forest" style={{ width: `${progress}%` }} />
+                            </span>
+                        </span>
                     )}
                 </div>
-                <span className="shrink-0 text-slate-400">
+                <span className="mt-1 shrink-0 text-secondary">
                     {expanded ? (
                         <ChevronDown size={16} aria-hidden="true" />
                     ) : (
@@ -107,11 +98,8 @@ export function AgentCard({ agent, defaultExpanded = false }: AgentCardProps) {
                 </span>
             </button>
 
-            <div
-                className={`grid ${prefersReducedMotion ? "" : "transition-[grid-template-rows] duration-300 ease-in-out"} ${expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]"
-                    }`}
-            >
-                <div className="overflow-hidden">
+            <div id={detailsId} hidden={!expanded}>
+                {expanded && <div className="overflow-hidden">
                     <div className="pt-3">
                         {agent.evidence.length > 0 && (
                             <div data-testid="agent-evidence" className="mb-3 flex flex-wrap gap-1.5">
@@ -120,11 +108,11 @@ export function AgentCard({ agent, defaultExpanded = false }: AgentCardProps) {
                                 ))}
                             </div>
                         )}
-                        <div data-testid="agent-next-step" className="rounded-md bg-slate-50 p-2 text-xs text-slate-600 dark:bg-slate-800 dark:text-slate-300">
+                        <div data-testid="agent-next-step" className="rounded-md bg-subtle p-3 text-sm text-secondary [overflow-wrap:anywhere]">
                             <span className="font-semibold">Next:</span> {agent.nextStep}
                         </div>
                     </div>
-                </div>
+                </div>}
             </div>
         </div>
     );

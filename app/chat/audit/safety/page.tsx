@@ -58,7 +58,7 @@ export default function SafetyAuditPage() {
   }, [load])
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6 md:py-8">
+    <main className="mx-auto w-full max-w-5xl px-4 py-6 md:px-6 md:py-8">
       <PageHeader
         title="Safety audit"
         subtitle="A read-only record of your own unreviewed assistant messages flagged as borderline or advice. This view shows up to 100 flags."
@@ -109,6 +109,6 @@ export default function SafetyAuditPage() {
           </article>
         ))}
       </section>
-    </div>
+    </main>
   )
 }

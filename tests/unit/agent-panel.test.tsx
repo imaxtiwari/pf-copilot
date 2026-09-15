@@ -1,5 +1,8 @@
-import { describe, expect, it } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, fireEvent } from "@testing-library/react";
+
+// Keep these regressions independent of runner-global cleanup settings.
+afterEach(cleanup);
 import type { AgentState, WorkspaceState, CopilotStatus } from "@/lib/contracts/agent-events";
 import { AgentAvatar } from "@/components/agent-avatar";
 import { EvidenceChip } from "@/components/evidence-chip";
@@ -139,9 +142,9 @@ describe("AgentCard", () => {
 describe("AgentActivityPanel", () => {
     it("renders all agent cards in expanded mode", () => {
         const { container } = render(<AgentActivityPanel state={mockWorkspace} expanded />);
-        expect(container.querySelector('[data-agent-card="Portfolio Analyst"]')).toBeInTheDocument();
-        expect(container.querySelector('[data-agent-card="Inflation Analyst"]')).toBeInTheDocument();
-        expect(container.querySelector('[data-agent-card="Risk Analyst"]')).toBeInTheDocument();
+        for (const agent of mockWorkspace.agents) {
+            expect(container.querySelector(`[data-agent-card="${agent.name}"]`)).toBeInTheDocument();
+        }
         expect(container.querySelector('[data-testid="activity-section"]')).toBeInTheDocument();
     });
 
@@ -149,5 +152,58 @@ describe("AgentActivityPanel", () => {
         const { container } = render(<AgentActivityPanel state={mockWorkspace} expanded={false} />);
         expect(container.querySelector('[data-testid="activity-section"]')).not.toBeInTheDocument();
         expect(screen.getByText(/Working now:/)).toBeInTheDocument();
+    });
+
+    it("renders runtime partial results without changing observed agent states", () => {
+        const state = { ...mockWorkspace, copilotStatus: "partial-error" } as unknown as WorkspaceState;
+        const { container } = render(<AgentActivityPanel state={state} expanded={false} />);
+        expect(screen.getByLabelText("Copilot status: Partial results")).toBeInTheDocument();
+        expect(screen.getByText(/overall analysis is incomplete/)).toBeVisible();
+        expect(screen.queryByText(/Working now:/)).not.toBeInTheDocument();
+        expect(screen.getByRole("button", { name: "Portfolio Analyst card, Working" })).toBeInTheDocument();
+        expect(container.querySelector('[data-testid="activity-section"]')).not.toBeInTheDocument();
+        expect(state.agents[0].progress).toBe(50);
+    });
+
+    it("allows a transport error override and returns to default state-driven presentation", () => {
+        const state = { ...mockWorkspace, copilotStatus: "complete" as const, summary: "Analysis complete" };
+        const { rerender } = render(<AgentActivityPanel state={state} presentationStatus="error" />);
+        expect(screen.getByLabelText("Copilot status: Connection interrupted")).toBeVisible();
+        expect(screen.getByText(/Analysis completion is not confirmed/)).toBeVisible();
+        expect(screen.queryByText("Analysis complete")).not.toBeInTheDocument();
+        rerender(<AgentActivityPanel state={state} />);
+        expect(screen.getByLabelText("Copilot status: Complete")).toBeVisible();
+        expect(screen.getByText("Analysis complete")).toBeVisible();
+    });
+
+    it("announces only observed changes through one live region", () => {
+        const { container, rerender } = render(<AgentActivityPanel state={mockWorkspace} />);
+        expect(container.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
+        const live = screen.getByRole("status");
+        expect(live).toBeEmptyDOMElement();
+        const updated: WorkspaceState = {
+            ...mockWorkspace,
+            copilotStatus: "researching",
+            agents: mockWorkspace.agents.map((agent, index) => index === 0 ? { ...agent, status: "complete" } : agent),
+            activity: [...mockWorkspace.activity, { id: "3", timestamp: new Date(), agent: "Fund Research Agent", message: "Checking official sources" }],
+        };
+        rerender(<AgentActivityPanel state={updated} />);
+        expect(live).toHaveTextContent("Copilot: researching");
+        expect(live).toHaveTextContent("Portfolio Analyst: complete");
+        expect(live).toHaveTextContent("Checking official sources");
+        expect(live).not.toHaveTextContent("Started portfolio analysis");
+        const message = live.textContent;
+        rerender(<AgentActivityPanel state={{ ...updated, activity: [...updated.activity] }} expanded={false} />);
+        expect(live.textContent).toBe(message);
+        expect(container.querySelectorAll('[aria-live="polite"]')).toHaveLength(1);
+    });
+
+    it("preserves toggle callbacks and expanded semantics", () => {
+        const onToggleExpand = vi.fn();
+        render(<AgentActivityPanel state={mockWorkspace} onToggleExpand={onToggleExpand} />);
+        const toggle = screen.getByRole("button", { name: "Collapse panel" });
+        expect(toggle).toHaveAttribute("aria-expanded", "true");
+        fireEvent.click(toggle);
+        expect(onToggleExpand).toHaveBeenCalledOnce();
     });
 });

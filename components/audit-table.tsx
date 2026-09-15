@@ -1,78 +1,88 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { AuditLog } from '@/lib/audit/audit-trail'
+import type { AuditLog } from '@/lib/audit/audit-trail'
+import { LoadingIndicator } from '@/components/ui/loading-indicator'
+import { StatusMessage } from '@/components/ui/status-message'
 
 export function AuditTable({ pipelineRunId }: { pipelineRunId?: string }) {
   const [logs, setLogs] = useState<AuditLog[]>([])
   const [loading, setLoading] = useState(true)
 
+  const [error, setError] = useState<string | null>(null)
+
   useEffect(() => {
+    let active = true
     async function fetchLogs() {
+      setLoading(true)
+      setError(null)
       try {
         const url = pipelineRunId ? `/api/audit?pipeline_run_id=${pipelineRunId}` : '/api/audit'
         const res = await fetch(url)
         const data = await res.json()
-        if (data.logs) {
-          setLogs(data.logs)
-        }
-      } catch (err) {
-        console.error('Failed to fetch audit logs:', err)
+        if (!res.ok || !Array.isArray(data.logs)) throw new Error('Audit trail unavailable')
+        if (active) setLogs(data.logs)
+      } catch {
+        if (active) setError('Unable to load the audit trail.')
       } finally {
-        setLoading(false)
+        if (active) setLoading(false)
       }
     }
-    fetchLogs()
+    void fetchLogs()
+    return () => { active = false }
   }, [pipelineRunId])
 
-  if (loading) return <div>Loading audit trail...</div>
+  if (loading) return <LoadingIndicator label="Loading audit trail…" />
+  if (error) return <StatusMessage tone="error">{error}</StatusMessage>
 
   return (
-    <div className="overflow-x-auto w-full">
-      <table className="min-w-full divide-y divide-gray-200 text-sm text-left">
-        <thead className="bg-gray-50">
+    <div role="region" aria-label="Audit trail table" tabIndex={0} className="w-full overflow-x-auto rounded-xl border border-hairline bg-surface">
+      <table className="w-full min-w-[44rem] text-left text-sm">
+        <caption className="border-b border-hairline px-4 py-3 text-left text-secondary">Audit trail — recorded agent actions. A dash means confidence was not recorded.</caption>
+        <thead className="bg-subtle">
           <tr>
-            <th className="px-4 py-3 font-medium text-gray-900">Timestamp</th>
-            <th className="px-4 py-3 font-medium text-gray-900">Agent</th>
-            <th className="px-4 py-3 font-medium text-gray-900">Action</th>
-            <th className="px-4 py-3 font-medium text-gray-900">Oracle Confidence</th>
-            <th className="px-4 py-3 font-medium text-gray-900">Payload Hash</th>
+            <th scope="col" className="px-4 py-3 font-medium text-primary">Timestamp</th>
+            <th scope="col" className="px-4 py-3 font-medium text-primary">Agent</th>
+            <th scope="col" className="px-4 py-3 font-medium text-primary">Action</th>
+            <th scope="col" className="px-4 py-3 text-right font-medium text-primary">Oracle Confidence</th>
+            <th scope="col" className="px-4 py-3 font-medium text-primary">Payload Hash</th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-200 bg-white">
+        <tbody className="divide-y divide-hairline bg-surface">
           {logs.map((log) => {
-            let confidenceColor = 'text-gray-500'
+            let confidenceColor = 'text-secondary'
             let confidenceText = '—'
-            
+
             if (log.oracle_confidence !== undefined && log.oracle_confidence !== null) {
               const score = log.oracle_confidence
               confidenceText = score.toString()
-              if (score >= 80) confidenceColor = 'text-green-600 font-semibold'
-              else if (score >= 50) confidenceColor = 'text-yellow-600 font-semibold'
-              else confidenceColor = 'text-red-600 font-semibold'
+              if (score >= 80) confidenceColor = 'text-forest font-semibold'
+              else if (score >= 50) confidenceColor = 'text-warning font-semibold'
+              else confidenceColor = 'text-error font-semibold'
             }
 
             const isAnomaly = log.action_type === 'ORACLE_CROSS_RUN_ANOMALY'
-            const trClass = isAnomaly ? 'bg-yellow-50 hover:bg-yellow-100 text-yellow-800' : 'hover:bg-gray-50'
-            const displayActionText = isAnomaly && (log as any).visualMessage
-              ? (log as any).visualMessage
+            const trClass = isAnomaly ? 'bg-warning text-warning' : 'hover:bg-subtle'
+            const visualMessage = 'visualMessage' in log ? log.visualMessage : undefined
+            const displayActionText = isAnomaly && typeof visualMessage === 'string' && visualMessage
+              ? visualMessage
               : log.action_type
 
             return (
               <tr key={log.log_id} className={trClass}>
-                <td className="px-4 py-3 whitespace-nowrap text-gray-500">
-                  {new Date(log.timestamp).toLocaleString()}
+                <td className="whitespace-nowrap px-4 py-3 tabular-nums text-secondary">
+                  <time dateTime={log.timestamp}>{new Date(log.timestamp).toLocaleString()}</time>
                 </td>
-                <td className="px-4 py-3 whitespace-nowrap font-medium text-gray-900">
+                <th scope="row" className="px-4 py-3 font-medium text-primary [overflow-wrap:anywhere]">
                   {log.agent_id}
-                </td>
-                <td className="px-4 py-3 text-gray-500">
+                </th>
+                <td className="px-4 py-3 [overflow-wrap:anywhere]">
                   {displayActionText}
                 </td>
-                <td className={`px-4 py-3 whitespace-nowrap ${confidenceColor}`}>
+                <td className={`whitespace-nowrap px-4 py-3 text-right tabular-nums ${confidenceColor}`}>
                   {confidenceText}
                 </td>
-                <td className="px-4 py-3 text-xs text-gray-400 font-mono truncate max-w-xs">
+                <td className="max-w-xs px-4 py-3 font-mono text-xs text-secondary [overflow-wrap:anywhere]">
                   {log.payload_hash}
                 </td>
               </tr>
@@ -81,7 +91,7 @@ export function AuditTable({ pipelineRunId }: { pipelineRunId?: string }) {
         </tbody>
       </table>
       {logs.length === 0 && (
-        <div className="p-4 text-center text-gray-500">No audit logs found.</div>
+        <div className="p-4 text-center text-secondary">No audit logs found.</div>
       )}
     </div>
   )

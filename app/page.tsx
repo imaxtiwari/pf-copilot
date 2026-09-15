@@ -3,7 +3,7 @@ import DisclaimerBanner from '@/components/disclaimer-banner'
 
 export default function Home() {
   return (
-    <main className="flex min-h-[calc(100dvh-3.5rem)] flex-col justify-center px-4 py-12 md:min-h-screen md:px-8 md:py-16">
+    <main className="flex min-h-[calc(100dvh-4.3125rem)] flex-col justify-center px-4 py-12 xl:min-h-dvh md:px-8 md:py-16">
       <div className="mx-auto w-full max-w-2xl">
         <p className="mb-3 text-sm font-medium tracking-wide text-forest uppercase">Educational finance workspace</p>
         <h1 className="font-editorial text-primary">PF Copilot</h1>
