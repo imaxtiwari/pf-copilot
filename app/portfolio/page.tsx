@@ -242,11 +242,7 @@ export default async function PortfolioPage() {
     inflationRate,
     inflationConfidence,
     realReturn: result.portfolio.weighted_real_return_1y,
-    coverageRatio:
-      result.per_holding.length > 0
-        ? result.per_holding.filter((h) => h.nominal_return_1y !== null).length /
-        result.per_holding.length
-        : 0,
+    coverageRatio: result.portfolio.coverage_ratio,
     equityWeight,
     buckets: allocation.ok ? allocation.data.buckets.map((b) => ({ bucket: b.bucket, weight: b.weight })) : [],
     insight: insight ? { title: insight.title, template: insight.template } : null,

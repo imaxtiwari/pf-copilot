@@ -46,7 +46,7 @@ export function fisherReal(nominal: number, inflation: number): number {
     // economically undefined; return Infinity as a sentinel rather than NaN.
     return inflation === -1 ? Infinity : NaN
   }
-  return Math.round(((1 + nominal) / (1 + inflation) - 1) * 10000) / 10000
+  return (1 + nominal) / (1 + inflation) - 1
 }
 
 // ── pure computation ──────────────────────────────────────────────────────────

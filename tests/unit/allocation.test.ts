@@ -59,6 +59,13 @@ describe('classifyHolding', () => {
         expect(h.bucket).toBe('Hybrid')
     })
 
+    it('classifies Equity Savings consistently with category or name metadata', () => {
+        const byCategory = classifyHolding('ABC Equity Savings Fund', '12345', 1000, 'Equity Savings')
+        const byName = classifyHolding('ABC Equity Savings Fund', '12345', 1000, null)
+        expect(byCategory.bucket).toBe('Hybrid')
+        expect(byName.bucket).toBe('Hybrid')
+    })
+
     it('classifies AMFI category "Index Funds" as Other', () => {
         const h = classifyHolding('ABC Nifty 50 Index Fund', '12345', 1000, 'Index Funds')
         expect(h.bucket).toBe('Other')

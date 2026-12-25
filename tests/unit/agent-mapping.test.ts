@@ -31,9 +31,9 @@ const inflationTrace: ToolTrace = {
     tool: "compute_personal_inflation",
     args: {},
     result: {
-        inflation_rate: 6.8,
+        inflation_rate: 0.068,
         confidence: "high",
-        breakdown: [{ sleeve: "housing", weight: 0.35, rate: 8.2, contribution: 2.9 }],
+        breakdown: [{ sleeve: "housing", weight: 0.35, rate: 0.082, contribution: 0.0287 }],
         computed_at: "2026-01-01T00:00:00Z",
         note: null,
     },
@@ -46,7 +46,7 @@ const realReturnsTrace: ToolTrace = {
         scheme_code: "120503",
         scheme_name: "Nifty 50 Index Fund",
         your_holding: { units: 100, nav: 2500, market_value: 250000, as_of_date: "2026-07-26" },
-        personal_inflation_rate: 6.8,
+        personal_inflation_rate: 0.068,
         inflation_confidence: "high",
         factsheet_returns_data: "1Y: 18.2%",
         real_return_formula: "real_return = (1 + nominal_return) / (1 + personal_inflation_rate) - 1",
@@ -91,10 +91,11 @@ const chatHistoryTrace: ToolTrace = {
     tool: "lookup_chat_history",
     args: {},
     result: {
-        messages: [
-            { role: "user", content: "hi" },
-            { role: "assistant", content: "hello" },
+        turns: [
+            { role: "user", content: "hi", ts: "2026-01-01T00:00:00Z" },
+            { role: "assistant", content: "hello", ts: "2026-01-01T00:01:00Z" },
         ],
+        count: 2,
     },
 };
 
@@ -153,17 +154,33 @@ describe("agent state derivation", () => {
         expect(portfolio.evidence).toContainEqual({ label: "Truncated tail", value: "2" });
     });
 
-    it("extracts inflation evidence (rate and confidence)", () => {
+    it("extracts inflation evidence with fractional rates formatted as percentages", () => {
         const states = mapToolTraceToAgentStates([inflationTrace]);
         const inflation = states.find((s) => s.name === "Inflation Analyst")!;
-        expect(inflation.evidence).toContainEqual({ label: "Personal inflation", value: "6.8%" });
+        expect(inflation.evidence).toContainEqual({ label: "Personal inflation", value: "6.80%" });
         expect(inflation.evidence).toContainEqual({ label: "Confidence", value: "high" });
+    });
+
+    it("labels the actual largest breakdown bucket and formats its fractional contribution", () => {
+        const trace: ToolTrace = {
+            ...inflationTrace,
+            result: {
+                ...(inflationTrace.result as Record<string, unknown>),
+                breakdown: [
+                    { sleeve: "general", contribution: 0.01 },
+                    { sleeve: "medical", contribution: 0.04 },
+                ],
+            },
+        };
+        const states = mapToolTraceToAgentStates([trace]);
+        const inflation = states.find((s) => s.name === "Inflation Analyst")!;
+        expect(inflation.evidence).toContainEqual({ label: "Largest bucket", value: "medical · 4.00%" });
     });
 
     it("extracts performance evidence (inflation applied, coverage, holding value)", () => {
         const states = mapToolTraceToAgentStates([realReturnsTrace]);
         const performance = states.find((s) => s.name === "Performance Analyst")!;
-        expect(performance.evidence).toContainEqual({ label: "Inflation applied", value: "6.8%" });
+        expect(performance.evidence).toContainEqual({ label: "Inflation applied", value: "6.80%" });
         expect(performance.evidence).toContainEqual({ label: "Coverage", value: "100%" });
         expect(performance.evidence.some((e) => e.label === "Holding value")).toBe(true);
     });

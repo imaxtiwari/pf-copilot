@@ -141,6 +141,8 @@ describe('generateInsight (deterministic unit paths)', () => {
         expect(insight.template).toBe('highest_lowest_real_return')
         expect(insight.body).toContain('Debt Fund A')
         expect(insight.body).toContain('Debt Fund B')
+        expect(insight.body).toContain('Fisher equation')
+        expect(insight.body).not.toContain('subtract your personal inflation')
         expect(insight.data.highestRealReturn).toBeGreaterThan(insight.data.lowestRealReturn as number)
     })
 

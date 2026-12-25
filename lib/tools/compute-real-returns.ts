@@ -11,6 +11,7 @@ export type RealReturnsResult = {
     market_value: number
     as_of_date: string
   } | null
+  /** Fraction (e.g. 0.068 for 6.8%). */
   personal_inflation_rate: number | null
   inflation_confidence: string | null
   factsheet_returns_data: string | null

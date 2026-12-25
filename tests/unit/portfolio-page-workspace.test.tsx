@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, cleanup } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import PortfolioPage from '@/app/portfolio/page'
 
 process.env.DATABASE_URL = 'postgres://localhost:5432/test'
@@ -131,6 +131,24 @@ describe('PortfolioPage compact AI Workspace', () => {
         }
 
         expect(screen.queryByTestId('activity-section')).not.toBeInTheDocument()
+    })
+
+    it('uses value-weighted coverage in the workspace', async () => {
+        mockHoldingRows([
+            { schemeCode: 'SC001', schemeName: 'Covered Fund', units: '1', nav: '100', marketValue: '900000' },
+            { schemeCode: 'SC002', schemeName: 'Uncovered Fund', units: '1', nav: '100', marketValue: '100000' },
+        ])
+        mockFactsheetReturns([
+            { scheme_code: 'SC001', chunk_text: '1 year return 12%', factsheet_date: '2026-07-01' },
+        ])
+        mockSnapshots([])
+
+        render(await PortfolioPage())
+
+        const panel = screen.getByTestId('portfolio-workspace-panel')
+        fireEvent.click(within(panel).getByRole('button', { name: 'Performance Analyst card, Complete' }))
+        expect(within(panel).getByText('90%')).toBeInTheDocument()
+        expect(within(panel).queryByText('50%')).not.toBeInTheDocument()
     })
 
     it('renders the compact panel even when there is no insight', async () => {

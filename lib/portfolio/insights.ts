@@ -250,7 +250,7 @@ function buildHighestLowestRealReturn(
         body:
             `Your highest real return is ${highest?.scheme_name} at ${formatPercent(highest?.real_return_1y)}, ` +
             `and the lowest is ${lowest?.scheme_name} at ${formatPercent(lowest?.real_return_1y)}. ` +
-            'These numbers subtract your personal inflation from the fund’s 1-year trailing return.',
+            'These numbers use the Fisher equation to adjust the fund’s 1-year trailing return for your personal inflation.',
         data: {
             highestFund: highest?.scheme_name ?? null,
             highestRealReturn: highest?.real_return_1y ?? null,
