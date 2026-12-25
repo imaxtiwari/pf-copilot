@@ -183,6 +183,39 @@ Browser
 
 ## 4. Getting started
 
+### 4.0 Run locally
+
+Quick reference to get the app running on your machine.
+
+#### Prerequisites
+
+- Node.js 20+ and npm 10+ (see `.nvmrc`)
+- PostgreSQL 15+ with the `pgvector` extension
+- (Optional) Azure OpenAI credentials — local dev can use `MOCK_LLM=true`
+
+#### Install
+
+```bash
+npm install
+```
+
+#### Run the dev server
+
+```bash
+npm run dev
+```
+
+The app is available at <http://localhost:3000>.
+
+#### Run tests
+
+```bash
+npm test              # vitest watch mode
+npm run test:coverage # full suite with coverage
+```
+
+For the full local setup (database, environment variables, and verification), see the subsections below.
+
 ### 4.1 Prerequisites
 
 - Node.js 20+ (see `.nvmrc`)
