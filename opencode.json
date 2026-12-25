@@ -1,0 +1,182 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "provider": {
+    "azure-kimi": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Kimi on Azure AI Foundry",
+      "options": {
+        "baseURL": "https://compass-kimi-fdry.services.ai.azure.com/openai/v1",
+        "apiKey": "{env:AZURE_KIMI_API_KEY}"
+      },
+      "models": {
+        "kimi-k2-7-code": {
+          "name": "Kimi K2.7 Code (Azure)",
+          "limit": {
+            "context": 272000,
+            "output": 32000
+          }
+        }
+      }
+    },
+    "azure-kimi-pro": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Kimi K3.1 Pro on Azure AI Foundry",
+      "options": {
+        "baseURL": "https://compass-codex-fdry.services.ai.azure.com/openai/v1",
+        "apiKey": "{env:AZURE_KIMI_PRO_API_KEY}"
+      },
+      "models": {
+        "kimi-k3-1-pro": {
+          "name": "Kimi K3.1 Pro (Azure)",
+          "limit": {
+            "context": 1000000,
+            "output": 32000
+          }
+        }
+      }
+    },
+    "azure-grok": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Grok on Azure AI Foundry",
+      "options": {
+        "baseURL": "https://compass-codex-fdry.services.ai.azure.com/openai/v1",
+        "apiKey": "{env:AZURE_KIMI_PRO_API_KEY}"
+      },
+      "models": {
+        "grok-4.7": {
+          "name": "Grok 4.7 (Azure)",
+          "limit": {
+            "context": 256000,
+            "output": 32000
+          }
+        }
+      }
+    },
+    "azure-deepseek": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "DeepSeek on Azure AI Foundry",
+      "options": {
+        "baseURL": "https://compass-codex-fdry.services.ai.azure.com/openai/v1",
+        "apiKey": "{env:AZURE_KIMI_PRO_API_KEY}"
+      },
+      "models": {
+        "deepseek-v4-1-flash": {
+          "name": "DeepSeek V4.1 Flash (Azure)",
+          "limit": {
+            "context": 256000,
+            "output": 32000
+          }
+        }
+      }
+    },
+    "azure-astra": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "Astra via Azure proxy",
+      "options": {
+        "baseURL": "https://kimi-proxy.livelywater-3f287966.centralindia.azurecontainerapps.io/v1",
+        "apiKey": "{env:AZURE_ASTRA_API_KEY}"
+      },
+      "models": {
+        "gpt-6-astra": {
+          "name": "GPT-6 Astra (Azure proxy)",
+          "limit": {
+            "context": 922000,
+            "output": 32000
+          }
+        }
+      }
+    },
+    "litellm": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LiteLLM Proxy (Azure)",
+      "options": {
+        "baseURL": "https://litellm-proxy.wonderfulfield-819ee165.centralindia.azurecontainerapps.io/v1",
+        "apiKey": "{env:LITELLM_MASTER_KEY}"
+      },
+      "models": {
+        "kabir": {
+          "name": "kabir"
+        },
+        "jacob": {
+          "name": "jacob"
+        },
+        "sara": {
+          "name": "sara"
+        },
+        "tara": {
+          "name": "tara"
+        },
+        "priya": {
+          "name": "priya"
+        }
+      }
+    },
+    "litellm-kabir": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LiteLLM kabir capped key",
+      "options": {
+        "baseURL": "https://litellm-proxy.wonderfulfield-819ee165.centralindia.azurecontainerapps.io/v1",
+        "apiKey": "{env:LITELLM_KEY_KABIR}"
+      },
+      "models": {
+        "kabir": {
+          "name": "kabir"
+        }
+      }
+    },
+    "litellm-jacob": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LiteLLM jacob capped key",
+      "options": {
+        "baseURL": "https://litellm-proxy.wonderfulfield-819ee165.centralindia.azurecontainerapps.io/v1",
+        "apiKey": "{env:LITELLM_KEY_JACOB}"
+      },
+      "models": {
+        "jacob": {
+          "name": "jacob"
+        }
+      }
+    },
+    "litellm-sara": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LiteLLM sara capped key",
+      "options": {
+        "baseURL": "https://litellm-proxy.wonderfulfield-819ee165.centralindia.azurecontainerapps.io/v1",
+        "apiKey": "{env:LITELLM_KEY_SARA}"
+      },
+      "models": {
+        "sara": {
+          "name": "sara"
+        }
+      }
+    },
+    "litellm-tara": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LiteLLM tara capped key",
+      "options": {
+        "baseURL": "https://litellm-proxy.wonderfulfield-819ee165.centralindia.azurecontainerapps.io/v1",
+        "apiKey": "{env:LITELLM_KEY_TARA}"
+      },
+      "models": {
+        "tara": {
+          "name": "tara"
+        }
+      }
+    },
+    "litellm-priya": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "LiteLLM priya capped key",
+      "options": {
+        "baseURL": "https://litellm-proxy.wonderfulfield-819ee165.centralindia.azurecontainerapps.io/v1",
+        "apiKey": "{env:LITELLM_KEY_PRIYA}"
+      },
+      "models": {
+        "priya": {
+          "name": "priya"
+        }
+      }
+    }
+  },
+  "model": "litellm-kabir/kabir",
+  "default_agent": "kabir"
+}
