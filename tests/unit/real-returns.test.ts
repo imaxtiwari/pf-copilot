@@ -19,6 +19,13 @@ describe('fisherReal', () => {
     expect(fisherReal(0, 0)).toBe(0)
   })
 
+  it('retains full precision for downstream calculations', () => {
+    const nominal = 0.123456
+    const inflation = 0.078901
+    const expected = (1 + nominal) / (1 + inflation) - 1
+    expect(fisherReal(nominal, inflation)).toBe(expected)
+  })
+
   it('equal nominal and inflation → real return is ~0 (not exactly due to floating point)', () => {
     // (1.08 / 1.08) - 1 = 0
     expect(fisherReal(0.08, 0.08)).toBeCloseTo(0, 10)
@@ -80,6 +87,14 @@ describe('computeRealReturns — per holding', () => {
 })
 
 describe('computeRealReturns — portfolio weighted returns', () => {
+  it('uses unrounded nominal input for the aggregate Fisher calculation', () => {
+    const result = computeRealReturns([BASE_HOLDING], 0.09)
+    const rawWeightedNominal =
+      BASE_HOLDING.nominal_return_1y * BASE_HOLDING.market_value / BASE_HOLDING.market_value
+    expect(result.portfolio.weighted_real_return_1y).toBe(fisherReal(rawWeightedNominal, 0.09))
+    expect(result.per_holding[0].real_return_1y).toBe(0.0459)
+  })
+
   it('AC4 weighted return weights by market_value', () => {
     const holdings = [
       { ...BASE_HOLDING, scheme_code: 'A', scheme_name: 'Fund A', market_value: 60_000, nominal_return_1y: 0.10 },

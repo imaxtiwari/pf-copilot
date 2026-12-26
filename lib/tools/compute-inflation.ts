@@ -7,6 +7,7 @@ import logger from '@/lib/logger'
 
 
 export type ComputeInflationResult = {
+  /** Fraction (e.g. 0.068 for 6.8%). */
   inflation_rate: number
   confidence: 'low' | 'medium' | 'high'
   breakdown: Array<{

@@ -493,10 +493,11 @@ function extractFinding(toolName: string, result: unknown): { finding: string; e
     case 'compute_personal_inflation': {
       const rate = typeof r.inflation_rate === 'number' ? r.inflation_rate : null
       const confidence = r.confidence ? String(r.confidence) : undefined
+      const ratePercent = rate !== null ? `${(rate * 100).toFixed(2)}%` : null
       return {
-        finding: rate !== null ? `Personal inflation computed at ${rate}%` : 'Personal inflation computed',
+        finding: ratePercent ? `Personal inflation computed at ${ratePercent}` : 'Personal inflation computed',
         evidence: [
-          ...(rate !== null ? [{ label: 'Personal inflation', value: `${rate}%` }] : []),
+          ...(ratePercent ? [{ label: 'Personal inflation', value: ratePercent }] : []),
           ...(confidence ? [{ label: 'Confidence', value: confidence }] : []),
         ],
       }
@@ -544,7 +545,7 @@ function extractFinding(toolName: string, result: unknown): { finding: string; e
       }
     }
     case 'lookup_chat_history': {
-      const count = Array.isArray(r.messages) ? r.messages.length : 0
+      const count = Array.isArray(r.turns) ? r.turns.length : 0
       return {
         finding: `Recalled ${count} prior chat turn${count === 1 ? '' : 's'}`,
         evidence: [{ label: 'Turns recalled', value: String(count) }],

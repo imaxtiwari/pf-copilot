@@ -97,7 +97,6 @@ export function classifyHolding(
             nCategory.includes('multi cap') ||
             nCategory.includes('flexi cap') ||
             nCategory.includes('focused') ||
-            nCategory.includes('equity savings') ||
             nCategory.includes('balanced advantage') ||
             nCategory.includes('value') ||
             nCategory.includes('contra') ||

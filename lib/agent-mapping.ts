@@ -190,16 +190,19 @@ function extractEvidence(agent: AgentName, traces: ToolTrace[]): Evidence[] {
             }
             case "Inflation Analyst": {
                 if (typeof r.inflation_rate === "number") {
-                    evidence.push({ label: "Personal inflation", value: `${r.inflation_rate}%` });
+                    evidence.push({ label: "Personal inflation", value: `${(r.inflation_rate * 100).toFixed(2)}%` });
                 }
                 if (r.confidence) {
                     evidence.push({ label: "Confidence", value: String(r.confidence) });
                 }
                 if (Array.isArray(r.breakdown) && r.breakdown.length > 0) {
-                    const first = r.breakdown[0] as { sleeve?: string; contribution?: number };
+                    const breakdown = r.breakdown as Array<{ sleeve?: string; contribution?: number }>;
+                    const largest = breakdown.reduce((current, item) =>
+                        (item.contribution ?? 0) > (current.contribution ?? 0) ? item : current,
+                    );
                     evidence.push({
                         label: "Largest bucket",
-                        value: `${first.sleeve ?? "unknown"} · ${first.contribution ?? 0}%`,
+                        value: `${largest.sleeve ?? "unknown"} · ${((largest.contribution ?? 0) * 100).toFixed(2)}%`,
                     });
                 }
                 break;
@@ -208,7 +211,7 @@ function extractEvidence(agent: AgentName, traces: ToolTrace[]): Evidence[] {
                 if (typeof r.personal_inflation_rate === "number") {
                     evidence.push({
                         label: "Inflation applied",
-                        value: `${r.personal_inflation_rate}%`,
+                        value: `${(r.personal_inflation_rate * 100).toFixed(2)}%`,
                     });
                 }
                 if (r.your_holding && typeof r.your_holding === "object") {
@@ -254,8 +257,8 @@ function extractEvidence(agent: AgentName, traces: ToolTrace[]): Evidence[] {
                 break;
             }
             case "Copilot": {
-                if (Array.isArray(r.messages)) {
-                    evidence.push({ label: "Turns recalled", value: String(r.messages.length) });
+                if (Array.isArray(r.turns)) {
+                    evidence.push({ label: "Turns recalled", value: String(r.turns.length) });
                 }
                 break;
             }

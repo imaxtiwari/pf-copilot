@@ -16,9 +16,9 @@ const portfolioResult = {
 }
 
 const inflationResult = {
-    inflation_rate: 6.8,
+    inflation_rate: 0.068,
     confidence: 'high',
-    breakdown: [{ sleeve: 'housing', weight: 0.35, rate: 8.2, contribution: 2.9 }],
+    breakdown: [{ sleeve: 'housing', weight: 0.35, rate: 0.082, contribution: 0.0287 }],
     computed_at: '2026-01-01T00:00:00Z',
     note: null,
 }
@@ -57,9 +57,9 @@ vi.mock('@/lib/tools/get-portfolio', () => ({
 
 vi.mock('@/lib/tools/compute-inflation', () => ({
     computePersonalInflationTool: vi.fn().mockResolvedValue({
-        inflation_rate: 6.8,
+        inflation_rate: 0.068,
         confidence: 'high',
-        breakdown: [{ sleeve: 'housing', weight: 0.35, rate: 8.2, contribution: 2.9 }],
+        breakdown: [{ sleeve: 'housing', weight: 0.35, rate: 0.082, contribution: 0.0287 }],
         computed_at: '2026-01-01T00:00:00Z',
         note: null,
     }),
@@ -70,7 +70,13 @@ vi.mock('@/lib/tools/compute-real-returns', () => ({
 }))
 
 vi.mock('@/lib/tools/lookup-chat-history', () => ({
-    lookupChatHistory: vi.fn(),
+    lookupChatHistory: vi.fn().mockResolvedValue({
+        turns: [
+            { role: 'user', content: 'Earlier question', ts: '2026-01-01T00:00:00Z' },
+            { role: 'assistant', content: 'Earlier answer', ts: '2026-01-01T00:01:00Z' },
+        ],
+        count: 2,
+    }),
 }))
 
 vi.mock('@/lib/tools/explain-fund', () => ({
@@ -137,6 +143,23 @@ describe('runOrchestratorWithEvents', () => {
                 ],
             })
             .mockResolvedValueOnce({
+                choices: [
+                    {
+                        message: {
+                            role: 'assistant',
+                            content: null,
+                            tool_calls: [
+                                {
+                                    id: 'call-3',
+                                    type: 'function',
+                                    function: { name: 'lookup_chat_history', arguments: '{}' },
+                                },
+                            ],
+                        },
+                    },
+                ],
+            })
+            .mockResolvedValueOnce({
                 choices: [{ message: { role: 'assistant', content: 'Your portfolio and inflation summary.' } }],
             })
 
@@ -157,6 +180,14 @@ describe('runOrchestratorWithEvents', () => {
         expect(inflationEvents.some((e) => e.type === 'ToolCalled' && e.tool === 'compute_personal_inflation')).toBe(true)
         expect(inflationEvents.some((e) => e.type === 'ToolCompleted' && e.tool === 'compute_personal_inflation' && e.success === true)).toBe(true)
         expect(inflationEvents.some((e) => e.type === 'AgentCompleted')).toBe(true)
+        const inflationFinding = inflationEvents.find((e) => e.type === 'FindingCreated')
+        expect(inflationFinding?.finding).toBe('Personal inflation computed at 6.80%')
+        expect(inflationFinding?.evidence).toContainEqual({ label: 'Personal inflation', value: '6.80%' })
+
+        const historyEvents = events.filter((e) => e.agent === 'Copilot')
+        const historyFinding = historyEvents.find((e) => e.type === 'FindingCreated')
+        expect(historyFinding?.finding).toBe('Recalled 2 prior chat turns')
+        expect(historyFinding?.evidence).toContainEqual({ label: 'Turns recalled', value: '2' })
     })
 
     it('emits ToolCompleted with success=false when a tool returns an error', async () => {
