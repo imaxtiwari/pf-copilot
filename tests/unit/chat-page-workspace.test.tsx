@@ -172,4 +172,35 @@ describe('ChatPage workspace state', () => {
         expect(localState.activity.map(({ id, agent, message, evidence }) => ({ id, agent, message, evidence })))
             .toEqual(backendWorkspaceState.activity.map(({ id, agent, message, evidence }) => ({ id, agent, message, evidence })))
     })
+
+    it('renders the analysis TaskPlan in the AI workspace panel', async () => {
+        const user = userEvent.setup()
+
+        mockFetch
+            .mockResolvedValueOnce(historyResponse())
+            .mockResolvedValueOnce(
+                sseStream({
+                    assistant_message: assistantMessage,
+                    tool_traces: [portfolioTrace],
+                    citations: [],
+                    model_version: 'gpt-4o-mini',
+                    refusal_reason: null,
+                    request_id: 'req-plan',
+                }),
+            )
+
+        render(<ChatPage />)
+
+        const input = screen.getByPlaceholderText('Ask about your portfolio…')
+        await user.type(input, 'What does my portfolio look like?')
+        await user.click(screen.getByLabelText('Send'))
+
+        await user.click(screen.getByRole('button', { name: 'Show AI workspace' }))
+
+        await waitFor(() => {
+            expect(screen.getByRole('heading', { name: /analysis plan/i })).toBeVisible()
+        })
+        expect(screen.getByText('Gather portfolio and market data')).toBeInTheDocument()
+        expect(screen.getByText('Synthesize educational response')).toBeInTheDocument()
+    })
 })

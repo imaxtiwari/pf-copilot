@@ -1,6 +1,8 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import PortfolioPage from '@/app/portfolio/page'
+import { useRouter } from 'next/navigation'
 
 process.env.DATABASE_URL = 'postgres://localhost:5432/test'
 
@@ -24,6 +26,10 @@ vi.mock('@/lib/portfolio/get-allocation', () => ({ getAllocationForUser: mockSta
 
 vi.mock('@/lib/auth/user', () => ({
     getCurrentUser: vi.fn().mockResolvedValue({ userId: 'user-123', isNew: false }),
+}))
+
+vi.mock('next/navigation', () => ({
+    useRouter: vi.fn(() => ({ push: vi.fn() })),
 }))
 
 function mockHoldingRows(rows: Array<{
@@ -230,4 +236,29 @@ describe('PortfolioPage compact AI Workspace', () => {
         expect(screen.getByText('2.00%', { selector: 'span' })).toBeInTheDocument()
     })
 
+    it('renders the portfolio insight as an interactive RecommendationCard', async () => {
+        const push = vi.fn()
+        vi.mocked(useRouter).mockReturnValue({ push } as unknown as ReturnType<typeof useRouter>)
+        mockHoldingRows([{
+            schemeCode: 'SC001',
+            schemeName: 'Test Large Cap Fund',
+            units: '100',
+            nav: '5000',
+            marketValue: '500000',
+        }])
+        mockFactsheetReturns([{ scheme_code: 'SC001', chunk_text: '1 year return 12%', factsheet_date: '2026-07-01' }])
+        mockSnapshots([])
+
+        const user = userEvent.setup()
+        render(await PortfolioPage())
+
+        const insight = screen.getByTestId('insight-card')
+        expect(insight).toBeInTheDocument()
+        expect(within(insight).getByRole('heading', { name: /your personal inflation rate/i })).toBeInTheDocument()
+        expect(within(insight).getByText(/educational insight, not investment advice/i)).toBeInTheDocument()
+        expect(within(insight).getByRole('button', { name: /ask about this in chat/i })).toBeInTheDocument()
+
+        await user.click(within(insight).getByRole('button', { name: /ask about this in chat/i }))
+        expect(push).toHaveBeenCalledWith('/chat')
+    })
 })

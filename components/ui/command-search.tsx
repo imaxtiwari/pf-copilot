@@ -7,6 +7,7 @@ export type SearchItem = {
     id: string;
     label: string;
     shortcut?: string;
+    href?: string;
 };
 
 type CommandSearchProps = {

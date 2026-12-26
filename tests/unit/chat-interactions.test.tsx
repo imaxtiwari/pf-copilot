@@ -203,4 +203,28 @@ describe('Chat interactions', () => {
         expect(screen.queryByText('Stale response')).not.toBeInTheDocument()
         await waitFor(() => expect(screen.getByText('Waiting for the response…')).toBeVisible())
     })
+
+    it('shows selection actions when assistant text is highlighted and populates a follow-up prompt', async () => {
+        const user = userEvent.setup()
+        await ready()
+        await send()
+        await act(async () => callbacks.onComplete?.({ ...result, assistant_message: 'You hold three funds.' }))
+        const assistantContent = screen.getByText('You hold three funds.')
+        await user.tripleClick(assistantContent)
+        document.dispatchEvent(new Event('selectionchange'))
+
+        expect(screen.getByRole('button', { name: /^explain$/i })).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: /^shorten$/i }))
+        expect(screen.getByRole('textbox')).toHaveValue('Shorten this: "You hold three funds."')
+    })
+
+    it('shows educational follow-up suggestions after an assistant response', async () => {
+        const user = userEvent.setup()
+        await ready()
+        await send()
+        await act(async () => callbacks.onComplete?.(result))
+        expect(screen.getByRole('heading', { name: /want to explore further/i })).toBeInTheDocument()
+        await user.click(screen.getByRole('button', { name: /show data sources/i }))
+        expect(screen.getByRole('textbox')).toHaveValue('Show me the data sources for your last answer.')
+    })
 })

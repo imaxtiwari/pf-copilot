@@ -2,7 +2,7 @@
 
 import { Highlighter, Wand2, Minimize2, Type, Languages, MessageCircleQuestion } from "lucide-react";
 
-type SelectionAction = "explain" | "improve" | "shorten" | "tone" | "grammar";
+export type SelectionAction = "explain" | "improve" | "shorten" | "tone" | "grammar";
 
 export const SELECTION_ACTIONS: { id: SelectionAction; label: string; icon: typeof MessageCircleQuestion }[] = [
     { id: "explain", label: "Explain", icon: MessageCircleQuestion },
