@@ -14,7 +14,7 @@ vi.mock('@/lib/db', () => ({
     db: {},
 }))
 
-vi.mock('@/lib/auth/dev-user', () => ({
+vi.mock('@/lib/auth/user', () => ({
     getCurrentUser: vi.fn().mockResolvedValue({ userId: 'test-user', isNew: false }),
 }))
 

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { ok, err } from '../../../../lib/contracts/error-envelope'
 import { createReviewSession } from '../../../../lib/cas/review-session'
-import { getCurrentUser } from '../../../../lib/auth/dev-user'
+import { getCurrentUser } from '@/lib/auth/user'
 import { unauthorizedResponse } from '@/lib/auth/errors'
 import logger from '../../../../lib/logger'
 

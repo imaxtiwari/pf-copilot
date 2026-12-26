@@ -3,7 +3,7 @@ import { eq, desc, sql } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import * as schema from '@/db/schema'
 import { ok, err } from '@/lib/contracts/error-envelope'
-import { getCurrentUser } from '@/lib/auth/dev-user'
+import { getCurrentUser } from '@/lib/auth/user'
 import { unauthorizedResponse } from '@/lib/auth/errors'
 
 export type AuditMessage = {

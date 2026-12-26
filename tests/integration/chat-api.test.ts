@@ -8,7 +8,7 @@ const mockRateLimit = vi.hoisted(() => vi.fn())
 const mockDbInsert = vi.hoisted(() => vi.fn())
 const mockDbSelect = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/auth/dev-user', () => ({
+vi.mock('@/lib/auth/user', () => ({
   getCurrentUser: mockGetCurrentUser,
 }))
 

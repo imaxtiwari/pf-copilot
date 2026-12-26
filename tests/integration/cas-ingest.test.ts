@@ -15,7 +15,7 @@ const mockDbInsert = vi.hoisted(() => vi.fn())
 const mockDbQuery = vi.hoisted(() => vi.fn())
 const mockInngestSend = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/auth/dev-user', () => ({
+vi.mock('@/lib/auth/user', () => ({
   getCurrentUser: mockGetCurrentUser,
 }))
 
