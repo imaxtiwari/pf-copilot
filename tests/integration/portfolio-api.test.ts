@@ -9,7 +9,7 @@ const mockGenerateInsight = vi.hoisted(() => vi.fn())
 const mockPersistInsight = vi.hoisted(() => vi.fn())
 const mockInngestSend = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/auth/dev-user', () => ({
+vi.mock('@/lib/auth/user', () => ({
   getCurrentUser: mockGetCurrentUser,
 }))
 

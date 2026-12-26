@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getCurrentUser } from '@/lib/auth/dev-user'
+import { getCurrentUser } from '@/lib/auth/user'
 import { unauthorizedResponse } from '@/lib/auth/errors'
 import { generateInsight, persistInsight, getLatestInsight } from '@/lib/portfolio/insights'
 import { ok, err } from '@/lib/contracts/error-envelope'

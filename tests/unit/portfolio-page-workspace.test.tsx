@@ -22,7 +22,7 @@ vi.mock('@/lib/db', () => ({ db: mockState.db }))
 vi.mock('@/lib/portfolio/insights', () => ({ getLatestInsight: mockState.getLatestInsight }))
 vi.mock('@/lib/portfolio/get-allocation', () => ({ getAllocationForUser: mockState.getAllocationForUser }))
 
-vi.mock('@/lib/auth/dev-user', () => ({
+vi.mock('@/lib/auth/user', () => ({
     getCurrentUser: vi.fn().mockResolvedValue({ userId: 'user-123', isNew: false }),
 }))
 

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getCurrentUser } from '@/lib/auth/dev-user'
+import { getCurrentUser } from '@/lib/auth/user'
 import { unauthorizedResponse } from '@/lib/auth/errors'
 import { getAllocationForUser } from '@/lib/portfolio/get-allocation'
 

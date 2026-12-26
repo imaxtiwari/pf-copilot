@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 const mockGetCurrentUser = vi.hoisted(() => vi.fn())
 const mockDbQuery = vi.hoisted(() => vi.fn())
 
-vi.mock('@/lib/auth/dev-user', () => ({
+vi.mock('@/lib/auth/user', () => ({
   getCurrentUser: mockGetCurrentUser,
 }))
 

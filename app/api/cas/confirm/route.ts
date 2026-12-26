@@ -6,7 +6,7 @@ import { ok, err } from '../../../../lib/contracts/error-envelope'
 import { validateCAS, type CASHolding, type CASExtraction } from '../../../../lib/contracts/cas-validation'
 import { hashFileContent } from '../../../../lib/cas/hash'
 import { refreshSnapshots } from '../../../../lib/portfolio/snapshots'
-import { getCurrentUser } from '../../../../lib/auth/dev-user'
+import { getCurrentUser } from '@/lib/auth/user'
 import { unauthorizedResponse } from '@/lib/auth/errors'
 import logger from '../../../../lib/logger'
 
