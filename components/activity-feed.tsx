@@ -46,7 +46,7 @@ export function ActivityFeed({ items, announce = true }: ActivityFeedProps) {
 
     if (items.length === 0) {
         return (
-            <div className="rounded-md border border-dashed border-hairline p-4 text-center text-sm text-secondary">
+            <div className="rounded-xl border border-dashed border-hairline bg-surface p-4 text-center text-sm text-secondary">
                 No activity yet.
             </div>
         );
@@ -58,7 +58,7 @@ export function ActivityFeed({ items, announce = true }: ActivityFeedProps) {
             {unread > 0 && (
                 <button
                     type="button"
-                    className="mb-2 min-h-11 rounded-md border border-control bg-surface px-3 text-sm text-forest"
+                    className="mb-2 min-h-11 rounded-full border border-control bg-surface px-4 text-sm font-medium text-forest shadow-sm transition-colors hover:bg-subtle"
                     onClick={() => {
                         const feed = feedRef.current;
                         if (feed) {
@@ -76,7 +76,7 @@ export function ActivityFeed({ items, announce = true }: ActivityFeedProps) {
                 ref={feedRef}
                 role="region"
                 tabIndex={0}
-                className="max-h-80 overflow-y-auto overscroll-contain rounded-md border border-hairline bg-surface p-3"
+                className="max-h-80 overflow-y-auto overscroll-contain rounded-xl border border-hairline bg-surface p-3 shadow-sm"
                 aria-label="Agent activity feed"
                 onScroll={(event) => {
                     const feed = event.currentTarget;

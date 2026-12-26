@@ -47,16 +47,23 @@ function CitationChip({ citation }: { citation: Citation }) {
   return (
     <span
       title={`${citation.section} · ${citation.factsheet_date}`}
-      className={`inline-flex max-w-full flex-wrap items-center gap-x-2 rounded-md border px-2 py-1 text-xs [overflow-wrap:anywhere] ${stale
-        ? 'border-warning-ink/30 bg-warning-surface text-warning-ink'
-        : 'border-hairline bg-subtle text-secondary'
+      className={`group inline-flex max-w-full cursor-default items-center gap-2 rounded-lg border px-3 py-2 text-xs transition-colors [overflow-wrap:anywhere] ${stale
+        ? 'border-warning-ink/30 bg-warning-surface text-warning-ink hover:border-warning-ink/50'
+        : 'border-hairline bg-surface text-secondary hover:border-control hover:text-primary'
         }`}
     >
-      <span className="font-mono">{citation.chunk_id}</span>
-      <span aria-hidden="true">·</span>
-      <span>{citation.section}</span>
-      <time dateTime={citation.factsheet_date}>{citation.factsheet_date}</time>
-      {stale && <span>Older than 7 days</span>}
+      <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border border-hairline bg-canvas font-mono text-[10px] font-semibold text-primary">
+        {citation.chunk_id.slice(0, 2).toUpperCase()}
+      </span>
+      <span className="min-w-0">
+        <span className="block font-medium text-primary">{citation.section}</span>
+        <span className="flex items-center gap-1 text-[10px]">
+          <span className="font-mono">{citation.chunk_id}</span>
+          <span aria-hidden="true">·</span>
+          <time dateTime={citation.factsheet_date}>{citation.factsheet_date}</time>
+          {stale && <span className="text-warning-ink">Older than 7 days</span>}
+        </span>
+      </span>
     </span>
   )
 }
@@ -70,18 +77,22 @@ function ChatBubble({ message }: { message: Message }) {
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div
-        className={`min-w-0 max-w-full px-4 py-4 sm:px-5 ${isUser
-          ? 'rounded-xl border border-hairline bg-subtle sm:max-w-[85%]'
-          : 'w-full border-l-2 border-forest/40'
+        className={`min-w-0 max-w-full ${isUser
+          ? 'rounded-2xl border border-hairline bg-subtle px-5 py-3.5 sm:max-w-[85%]'
+          : 'w-full px-1'
           }`}
       >
-        <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-secondary">{isUser ? 'You' : 'PF Copilot'}</p>
+        {!isUser && (
+          <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-forest">PF Copilot</p>
+        )}
         {/* Content — preserve whitespace */}
-        <p className="whitespace-pre-wrap text-base leading-relaxed text-primary [overflow-wrap:anywhere]">{message.content}</p>
+        <div className={`whitespace-pre-wrap text-base leading-relaxed text-primary [overflow-wrap:anywhere] ${isUser ? '' : 'rounded-2xl border border-hairline bg-surface px-5 py-4 shadow-sm'}`}>
+          {message.content}
+        </div>
 
         {/* Citation chips */}
         {!isUser && message.citations && message.citations.length > 0 && (
-          <div aria-label="Sources" className="mt-4 flex flex-wrap gap-2 border-t border-hairline pt-3">
+          <div aria-label="Sources" className="mt-4 flex flex-wrap gap-2">
             {message.citations.map((c) => (
               <CitationChip key={c.chunk_id} citation={c} />
             ))}
@@ -90,8 +101,9 @@ function ChatBubble({ message }: { message: Message }) {
 
         {/* Freshness warning */}
         {hasStaleCitations && (
-          <p className="mt-2 text-sm text-warning-ink">
-            ⚠ Some cited factsheets are older than 7 days.
+          <p className="mt-3 flex items-center gap-1.5 text-sm text-warning-ink">
+            <span aria-hidden="true">⚠</span>
+            <span>Some cited factsheets are older than 7 days.</span>
           </p>
         )}
       </div>
@@ -317,22 +329,22 @@ export default function ChatPage() {
   const chatThread = (
     <>
       {/* Header */}
-      <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-hairline px-4 py-4 sm:px-6">
+      <header className="flex shrink-0 flex-wrap items-start justify-between gap-3 border-b border-hairline bg-surface px-4 py-4 sm:px-6">
         <div>
-          <h1 className="font-editorial text-3xl text-primary">PF Copilot</h1>
+          <h1 className="font-editorial text-2xl text-primary sm:text-3xl">PF Copilot</h1>
           <p className="mt-1 text-sm text-secondary">A closer look at your finances.</p>
         </div>
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-          <div role="group" aria-label="Response language" className="flex items-center rounded-lg border border-control p-0.5">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm">
+          <div role="group" aria-label="Response language" className="inline-flex items-center rounded-full border border-hairline bg-canvas p-1">
             <button
               type="button"
               onClick={() => setLanguage('en')}
               aria-label="English"
               aria-pressed={language === 'en'}
               disabled={loading}
-              className={`min-h-11 rounded-md px-3 text-sm font-medium ${language === 'en'
-                ? 'bg-forest-subtle text-forest'
-                : 'text-secondary hover:bg-subtle'
+              className={`min-h-9 rounded-full px-3 text-xs font-semibold transition-colors ${language === 'en'
+                ? 'bg-surface text-primary shadow-sm'
+                : 'text-secondary hover:text-primary'
                 }`}
             >
               EN
@@ -343,9 +355,9 @@ export default function ChatPage() {
               aria-label="Hindi-English"
               aria-pressed={language === 'hi-en'}
               disabled={loading}
-              className={`min-h-11 rounded-md px-3 text-sm font-medium ${language === 'hi-en'
-                ? 'bg-forest-subtle text-forest'
-                : 'text-secondary hover:bg-subtle'
+              className={`min-h-9 rounded-full px-3 text-xs font-semibold transition-colors ${language === 'hi-en'
+                ? 'bg-surface text-primary shadow-sm'
+                : 'text-secondary hover:text-primary'
                 }`}
             >
               हिंदी
@@ -353,13 +365,13 @@ export default function ChatPage() {
           </div>
           <a
             href="/chat/audit"
-            className="inline-flex min-h-11 items-center text-forest underline"
+            className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-secondary transition-colors hover:bg-subtle hover:text-primary"
           >
             Audit log
           </a>
           <a
             href="/onboarding"
-            className="inline-flex min-h-11 items-center text-forest underline"
+            className="inline-flex min-h-11 items-center rounded-md px-2 text-sm font-medium text-secondary transition-colors hover:bg-subtle hover:text-primary"
           >
             Edit profile
           </a>
@@ -378,14 +390,14 @@ export default function ChatPage() {
           nearEndRef.current = thread.scrollHeight - thread.scrollTop - thread.clientHeight < 80
           if (nearEndRef.current) setNewContent(false)
         }}
-        className="min-h-24 flex-1 overflow-y-auto overscroll-contain px-4 py-6 sm:px-6"
+        className="min-h-24 flex-1 overflow-y-auto overscroll-contain bg-canvas px-4 py-6 sm:px-6"
       >
-        <div className="mx-auto flex max-w-[70ch] flex-col gap-6">
-          {historyStatus === 'loading' && <LoadingIndicator label="Loading conversation…" />}
+        <div className="mx-auto flex max-w-[72ch] flex-col gap-6">
+          {historyStatus === 'loading' && <LoadingIndicator label="Loading conversation…" variant="shimmer" />}
           {historyStatus === 'error' && (
             <StatusMessage tone="error" title="Conversation history is unavailable">
               <p>Your draft is still here. Load history before sending a new message.</p>
-              <button type="button" className="mt-3 min-h-11 rounded-md border border-control px-4 py-2 font-semibold" onClick={() => {
+              <button type="button" className="mt-3 min-h-11 rounded-lg border border-control bg-surface px-4 py-2 font-semibold transition-colors hover:bg-subtle" onClick={() => {
                 setHistoryStatus('loading')
                 setHistoryAttempt((attempt) => attempt + 1)
               }}>Retry history</button>
@@ -393,11 +405,16 @@ export default function ChatPage() {
           )}
           {/* Empty state */}
           {historyStatus === 'ready' && messages.length === 0 && (
-            <div className="my-6 flex flex-col items-start gap-4 border-l-2 border-forest pl-5 sm:my-12">
-              <p className="text-xs font-semibold uppercase tracking-widest text-forest">Your research desk</p>
-              <h2 className="font-editorial text-2xl text-primary">
-                Ask me about your portfolio
-              </h2>
+            <div className="my-6 flex flex-col items-start gap-4 rounded-2xl border border-hairline bg-surface p-6 shadow-sm sm:my-12 sm:p-8">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-hairline bg-canvas">
+                <span aria-hidden="true" className="text-lg">📋</span>
+              </div>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-widest text-forest">Your research desk</p>
+                <h2 className="mt-1 font-editorial text-2xl text-primary">
+                  Ask me about your portfolio
+                </h2>
+              </div>
               <p className="max-w-prose text-base leading-relaxed text-secondary">
                 Try: &ldquo;What does my portfolio look like?&rdquo;,
                 &ldquo;What&apos;s my real return on Parag Parikh Flexi?&rdquo;, or
@@ -418,26 +435,26 @@ export default function ChatPage() {
 
       {/* Input */}
       <footer className="shrink-0 border-t border-hairline bg-surface px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6">
-        <div className="mx-auto mb-3 max-w-[40rem] space-y-3">
-          {newContent && <button type="button" className="min-h-11 rounded-md border border-control px-4 py-2 text-sm font-semibold text-forest" onClick={() => {
+        <div className="mx-auto mb-3 max-w-[44rem] space-y-3">
+          {newContent && <button type="button" className="min-h-11 rounded-full border border-control bg-surface px-4 py-2 text-sm font-semibold text-forest shadow-sm transition-colors hover:bg-subtle" onClick={() => {
             const thread = threadRef.current
             if (thread) thread.scrollTop = thread.scrollHeight
             nearEndRef.current = true
             setNewContent(false)
           }}>New content · Jump to latest</button>}
-          {loading && <LoadingIndicator label="Waiting for the response…" />}
+          {loading && <LoadingIndicator label="Waiting for the response…" variant="shimmer" />}
           <p role="status" aria-live="polite" className="sr-only">{replyNotice}</p>
           {transportError && (
             <StatusMessage tone="error" title="The response was interrupted">
               Your message may already have been saved, but a final response was not confirmed. Your text is restored below. Nothing will be resent automatically; sending again may create a duplicate.
             </StatusMessage>
           )}
-          <label htmlFor="chat-message" className="block text-sm font-semibold text-primary">Your question</label>
         </div>
         <form
           onSubmit={(e) => void sendMessage(e)}
-          className="mx-auto flex max-w-[40rem] items-end gap-2"
+          className="mx-auto flex max-w-[44rem] items-end gap-2 rounded-2xl border border-hairline bg-canvas p-2 shadow-sm transition-shadow focus-within:border-control focus-within:shadow-md"
         >
+          <label htmlFor="chat-message" className="sr-only">Your question</label>
           <textarea
             id="chat-message"
             ref={inputRef}
@@ -450,12 +467,12 @@ export default function ChatPage() {
             placeholder="Ask about your portfolio…"
             rows={1}
             readOnly={loading}
-            className="min-h-12 min-w-0 flex-1 resize-none rounded-lg border border-control bg-canvas px-4 py-3 text-base leading-relaxed text-primary placeholder:text-secondary read-only:bg-subtle"
+            className="min-h-12 min-w-0 flex-1 resize-none rounded-xl border-0 bg-transparent px-3 py-3 text-base leading-relaxed text-primary placeholder:text-secondary focus:outline-none focus:ring-0 read-only:opacity-70"
           />
           <button
             type="submit"
             disabled={loading || historyStatus !== 'ready' || !input.trim()}
-            className="flex min-h-12 min-w-12 shrink-0 items-center justify-center rounded-lg bg-forest px-3 text-forest-contrast hover:opacity-90 disabled:cursor-not-allowed disabled:bg-subtle disabled:text-secondary"
+            className="flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl bg-forest px-3 text-forest-contrast shadow-sm transition-all hover:opacity-90 hover:shadow disabled:cursor-not-allowed disabled:bg-subtle disabled:text-secondary disabled:shadow-none"
             aria-label="Send"
           >
             <svg
@@ -469,10 +486,10 @@ export default function ChatPage() {
             </svg>
           </button>
         </form>
-        <p id="composer-help" className="mx-auto mt-2 max-w-[40rem] text-xs text-secondary">
+        <p id="composer-help" className="mx-auto mt-2 max-w-[44rem] text-xs text-secondary">
           {loading ? 'Wait for this response before sending another message.' : historyStatus !== 'ready' ? 'Load conversation history before sending. You can draft your question now.' : 'Enter to send · Shift+Enter for a new line'}
         </p>
-        <p className="mx-auto mt-2 max-w-[40rem] text-xs text-secondary">
+        <p className="mx-auto mt-2 max-w-[44rem] text-xs text-secondary">
           Educational only · Not financial advice · Verify with your advisor
         </p>
       </footer>
@@ -490,12 +507,15 @@ export default function ChatPage() {
             onToggleExpand={() => setPanelExpanded((p) => !p)}
           />
         ) : (
-          <div className="flex h-full flex-col justify-center rounded-xl border border-hairline bg-canvas p-6">
-            <div>
+          <div className="flex h-full flex-col justify-center rounded-2xl border border-hairline bg-canvas p-6 shadow-sm">
+            <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-hairline bg-surface shadow-sm">
+              <span aria-hidden="true" className="text-xl">🤖</span>
+            </div>
+            <div className="mt-4">
               <h2 className="font-editorial text-xl text-primary">
                 {transportError ? 'Connection interrupted' : loading ? 'Awaiting activity' : 'Your AI team is standing by'}
               </h2>
-              <p className="mt-3 text-sm leading-relaxed text-secondary">
+              <p className="mt-2 text-sm leading-relaxed text-secondary">
                 {transportError ? 'No agent activity was received before the interruption.' : loading ? 'Only activity received from this request will appear here.' : 'Send a question to see observed activity and source evidence here.'}
               </p>
             </div>

@@ -52,11 +52,11 @@ export function AgentActivityPanel({
     }, [status, state.agents, state.activity]);
 
     return (
-        <div className="flex h-full min-h-0 min-w-0 flex-col rounded-xl border border-hairline bg-canvas">
+        <div className="flex h-full min-h-0 min-w-0 flex-col rounded-2xl border border-hairline bg-canvas shadow-sm">
             <p role="status" aria-live="polite" aria-atomic="true" className="sr-only">{announcement}</p>
             <div className="flex flex-wrap items-start justify-between gap-3 border-b border-hairline p-4">
                 <div className="min-w-0 flex-1 basis-48">
-                    <h2 className="text-xl font-semibold text-primary">
+                    <h2 className="font-editorial text-xl font-semibold text-primary">
                         AI Workspace
                     </h2>
                     <p className={`mt-2 text-sm leading-relaxed [overflow-wrap:anywhere] ${status === "error" ? "text-error" : status === "partial-error" ? "text-warning" : "text-secondary"}`}>
@@ -69,7 +69,7 @@ export function AgentActivityPanel({
                         <button
                             type="button"
                             onClick={onToggleExpand}
-                            className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-secondary hover:bg-subtle"
+                            className="flex min-h-10 min-w-10 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-subtle"
                             aria-label={expanded ? "Collapse panel" : "Expand panel"}
                             aria-expanded={expanded}
                         >

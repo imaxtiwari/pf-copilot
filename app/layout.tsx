@@ -12,7 +12,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body className="flex min-h-dvh flex-col">
         <NavBar />
-        <div id="main-content" tabIndex={-1} className="min-w-0 flex-1 xl:pl-56">
+        <div
+          id="main-content"
+          tabIndex={-1}
+          className="min-w-0 flex-1 transition-[padding] duration-base ease-out xl:pl-[var(--nav-rail-width,14rem)]"
+        >
           {children}
         </div>
       </body>

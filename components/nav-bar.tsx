@@ -2,9 +2,16 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useState } from 'react'
-import { Menu } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Menu, ChevronLeft, ChevronRight, User, Briefcase, Upload, MessageSquare } from 'lucide-react'
 import { NavigationDrawer, longestActiveIndex, type NavItem } from '@/components/ui/navigation-drawer'
+
+const ICONS = {
+  Onboarding: User,
+  Portfolio: Briefcase,
+  'Upload CAS': Upload,
+  Chat: MessageSquare,
+} as const
 
 const NAV_LINKS: NavItem[] = [
   { label: 'Onboarding', href: '/onboarding' },
@@ -16,6 +23,11 @@ const NAV_LINKS: NavItem[] = [
 export default function NavBar() {
   const pathname = usePathname()
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [collapsed, setCollapsed] = useState(false)
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--nav-rail-width', collapsed ? '4rem' : '14rem')
+  }, [collapsed])
 
   return (
     <>
@@ -48,37 +60,52 @@ export default function NavBar() {
       {/* Desktop rail */}
       <nav
         aria-label="Primary"
-        className="fixed left-0 top-0 hidden h-dvh w-0 flex-col overflow-hidden border-r border-hairline bg-surface xl:flex xl:w-56"
+        className="fixed left-0 top-0 hidden h-dvh flex-col overflow-hidden border-r border-hairline bg-surface transition-rail xl:flex xl:w-[var(--nav-rail-width,14rem)]"
       >
-        <div className="border-b border-hairline px-4 py-4">
+        <div className="flex h-[3.75rem] items-center justify-between border-b border-hairline px-3">
           <Link
             href="/"
-            className="block font-editorial text-lg font-semibold text-primary hover:text-forest"
+            className={`block font-editorial text-lg font-semibold text-primary transition-opacity duration-base hover:text-forest ${collapsed ? 'sr-only' : ''}`}
             aria-label="PF Copilot home"
           >
             PF Copilot
           </Link>
+          <button
+            type="button"
+            onClick={() => setCollapsed((c) => !c)}
+            aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+            aria-pressed={collapsed}
+            className={`flex min-h-10 min-w-10 items-center justify-center rounded-md text-secondary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${collapsed ? 'mx-auto' : ''}`}
+          >
+            {collapsed ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
+          </button>
         </div>
-        <ul className="flex flex-col gap-1 p-2">
+        <ul className="flex flex-1 flex-col gap-1 p-2">
           {NAV_LINKS.map(({ label, href }, index) => {
             const active = index === longestActiveIndex(NAV_LINKS, pathname)
+            const Icon = ICONS[label as keyof typeof ICONS]
             return (
               <li key={href}>
                 <Link
                   href={href}
                   aria-current={active ? 'page' : undefined}
-                  className={`relative flex items-center rounded-md px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${active
+                  aria-label={label}
+                  data-tooltip={label}
+                  className={`tooltip group relative flex items-center rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-base focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${active
                     ? 'bg-forest-subtle text-forest'
                     : 'text-secondary hover:bg-subtle hover:text-primary'
-                    }`}
+                    } ${collapsed ? 'justify-center' : 'gap-3'}`}
                 >
                   {active ? (
                     <span
-                      className="absolute left-0 top-1/2 hidden h-5 w-1 -translate-y-1/2 rounded-r bg-forest xl:block"
+                      className="absolute left-0 top-1/2 hidden h-5 w-1 -translate-y-1/2 rounded-r bg-forest transition-all duration-base xl:block"
                       aria-hidden="true"
                     />
                   ) : null}
-                  {label}
+                  <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                    <Icon size={18} aria-hidden="true" strokeWidth={1.75} />
+                  </span>
+                  <span className={`transition-opacity duration-base ${collapsed ? 'sr-only' : ''}`}>{label}</span>
                 </Link>
               </li>
             )

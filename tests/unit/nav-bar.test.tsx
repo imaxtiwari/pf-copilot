@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
 import NavBar from '@/components/nav-bar'
 import { usePathname } from 'next/navigation'
 
@@ -10,6 +10,11 @@ vi.mock('next/navigation', () => ({
 describe('NavBar', () => {
     beforeEach(() => {
         vi.mocked(usePathname).mockReturnValue('/')
+    })
+
+    afterEach(() => {
+        cleanup()
+        document.documentElement.style.removeProperty('--nav-rail-width')
     })
 
     it('renders skip link and brand home link', () => {
@@ -43,5 +48,27 @@ describe('NavBar', () => {
         expect(desktopNav?.querySelector('a[href="/portfolio"]')).toBeInTheDocument()
         expect(desktopNav?.querySelector('a[href="/portfolio/upload"]')).toBeInTheDocument()
         expect(desktopNav?.querySelector('a[href="/chat"]')).toBeInTheDocument()
+    })
+
+    it('toggles desktop rail collapse and updates css variable', () => {
+        render(<NavBar />)
+        const desktopNav = document.querySelector('nav[aria-label="Primary"]') as HTMLElement
+        const collapseButton = within(desktopNav).getByRole('button', { name: /collapse navigation/i })
+        expect(collapseButton).toBeInTheDocument()
+        fireEvent.click(collapseButton)
+        expect(within(desktopNav).getByRole('button', { name: /expand navigation/i })).toBeInTheDocument()
+        expect(document.documentElement.style.getPropertyValue('--nav-rail-width')).toBe('4rem')
+        fireEvent.click(within(desktopNav).getByRole('button', { name: /expand navigation/i }))
+        expect(within(desktopNav).getByRole('button', { name: /collapse navigation/i })).toBeInTheDocument()
+        expect(document.documentElement.style.getPropertyValue('--nav-rail-width')).toBe('14rem')
+    })
+
+    it('preserves accessible labels when rail is collapsed', () => {
+        render(<NavBar />)
+        const desktopNav = document.querySelector('nav[aria-label="Primary"]') as HTMLElement
+        fireEvent.click(within(desktopNav).getByRole('button', { name: /collapse navigation/i }))
+        const chatLink = within(desktopNav).getByRole('link', { name: /chat/i })
+        expect(chatLink).toHaveAttribute('aria-label', 'Chat')
+        expect(chatLink.querySelector('span.sr-only')).toHaveTextContent('Chat')
     })
 })

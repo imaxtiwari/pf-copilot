@@ -43,4 +43,18 @@ describe('LoadingIndicator', () => {
         const { container } = render(<LoadingIndicator label="Parsing PDF…" />)
         expect(container.querySelector('[role="status"]')).toHaveTextContent('Parsing PDF…')
     })
+
+    it('renders shimmer grid by default', () => {
+        const { container } = render(<LoadingIndicator label="Thinking…" />)
+        const grid = container.querySelector('.inline-grid')
+        expect(grid).toBeInTheDocument()
+        const cells = grid?.querySelectorAll('[class*="animate-pulse-dot"]') ?? []
+        expect(cells.length).toBeGreaterThan(0)
+    })
+
+    it('can render the dot variant', () => {
+        const { container } = render(<LoadingIndicator label="Loading…" variant="dots" />)
+        const dots = container.querySelectorAll('.rounded-full')
+        expect(dots.length).toBe(3)
+    })
 })
