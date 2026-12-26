@@ -13,27 +13,27 @@ const STATUS_STYLES: Record<
     working: {
         label: "Working",
         badge:
-            "bg-forest-subtle text-forest",
+            "bg-forest-subtle text-forest ring-1 ring-forest/10",
     },
     complete: {
         label: "Complete",
         badge:
-            "bg-subtle text-primary",
+            "bg-subtle text-primary ring-1 ring-hairline",
     },
     queued: {
         label: "Queued",
         badge:
-            "bg-subtle text-secondary",
+            "bg-subtle text-secondary ring-1 ring-hairline",
     },
     waiting: {
         label: "Waiting",
         badge:
-            "bg-warning text-warning",
+            "bg-warning-surface text-warning-ink ring-1 ring-warning-ink/10",
     },
     idle: {
         label: "Idle",
         badge:
-            "bg-subtle text-secondary",
+            "bg-subtle text-secondary ring-1 ring-hairline",
     },
 };
 
@@ -51,15 +51,15 @@ export function AgentCard({ agent, defaultExpanded = false }: AgentCardProps) {
 
     return (
         <div
-            className={`min-w-0 rounded-lg border bg-surface p-3 ${agent.status === "working"
-                ? "border-forest"
+            className={`min-w-0 rounded-xl border bg-surface p-3 transition-shadow duration-base ${agent.status === "working"
+                ? "border-forest/30 shadow-sm"
                 : "border-hairline"
                 }`}
         >
             <button
                 type="button"
                 onClick={() => setExpanded((e) => !e)}
-                className="flex min-h-11 w-full items-start gap-2 rounded-md text-left"
+                className="group flex min-h-11 w-full items-start gap-3 rounded-lg text-left transition-colors hover:bg-canvas/50"
                 aria-expanded={expanded}
                 aria-controls={detailsId}
                 aria-label={`${agent.name} card, ${statusStyle.label}`}
@@ -72,7 +72,7 @@ export function AgentCard({ agent, defaultExpanded = false }: AgentCardProps) {
                             {agent.name}
                         </span>
                         <span
-                            className={`shrink-0 rounded-md px-2 py-0.5 text-xs font-medium ${statusStyle.badge}`}
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-medium ${statusStyle.badge}`}
                         >
                             {statusStyle.label}
                         </span>
@@ -84,12 +84,12 @@ export function AgentCard({ agent, defaultExpanded = false }: AgentCardProps) {
                         <span className="mt-2 block text-xs tabular-nums text-secondary">
                             Reported progress: {progress}%
                             <span className="mt-1 block h-1 w-full overflow-hidden rounded-full bg-subtle" aria-hidden="true">
-                                <span className="block h-full rounded-full bg-forest" style={{ width: `${progress}%` }} />
+                                <span className="block h-full rounded-full bg-forest transition-all duration-base" style={{ width: `${progress}%` }} />
                             </span>
                         </span>
                     )}
                 </div>
-                <span className="mt-1 shrink-0 text-secondary">
+                <span className="mt-1 shrink-0 text-secondary transition-colors group-hover:text-primary">
                     {expanded ? (
                         <ChevronDown size={16} aria-hidden="true" />
                     ) : (
@@ -108,8 +108,8 @@ export function AgentCard({ agent, defaultExpanded = false }: AgentCardProps) {
                                 ))}
                             </div>
                         )}
-                        <div data-testid="agent-next-step" className="rounded-md bg-subtle p-3 text-sm text-secondary [overflow-wrap:anywhere]">
-                            <span className="font-semibold">Next:</span> {agent.nextStep}
+                        <div data-testid="agent-next-step" className="rounded-lg border border-hairline bg-canvas p-3 text-sm text-secondary [overflow-wrap:anywhere]">
+                            <span className="font-semibold text-primary">Next:</span> {agent.nextStep}
                         </div>
                     </div>
                 </div>}

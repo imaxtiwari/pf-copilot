@@ -70,9 +70,9 @@ export function AIWorkspaceShell({ children, panel }: AIWorkspaceShellProps) {
     }
 
     return (
-        <div ref={shellRef} className="flex h-[calc(100dvh-var(--workspace-top,0px))] min-h-[24rem] min-w-0 gap-4 overflow-hidden p-3 sm:p-4">
-            <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-xl border border-hairline bg-surface">
-                <div className="flex shrink-0 justify-end border-b border-hairline px-4 py-1">
+        <div ref={shellRef} className="flex h-[calc(100dvh-var(--workspace-top,0px))] min-h-[24rem] min-w-0 gap-3 overflow-hidden bg-canvas p-3 sm:gap-4 sm:p-4">
+            <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-2xl border border-hairline bg-surface shadow-sm">
+                <div className="flex shrink-0 justify-end border-b border-hairline bg-surface px-3 py-1">
                     <button
                         ref={openButtonRef}
                         type="button"
@@ -80,7 +80,7 @@ export function AIWorkspaceShell({ children, panel }: AIWorkspaceShellProps) {
                         aria-label={panelOpen ? 'Hide AI workspace' : 'Show AI workspace'}
                         aria-controls="chat-analysis"
                         aria-expanded={panelOpen}
-                        className="inline-flex min-h-11 items-center gap-2 rounded-md px-2 text-sm font-semibold text-forest hover:bg-subtle"
+                        className="inline-flex min-h-10 items-center gap-2 rounded-lg px-2 text-sm font-semibold text-forest transition-colors hover:bg-subtle"
                     >
                         <PanelRightOpen size={18} aria-hidden="true" />
                         Analysis
@@ -100,13 +100,13 @@ export function AIWorkspaceShell({ children, panel }: AIWorkspaceShellProps) {
                 }}
                 onClick={(event) => { if (event.target === event.currentTarget && !desktop) closePanel() }}
                 className={desktop
-                    ? 'static m-0 h-full max-h-none w-80 max-w-none shrink-0 rounded-xl border border-hairline bg-surface p-0 text-primary'
-                    : 'fixed inset-0 m-auto h-[90dvh] max-h-[90dvh] w-[calc(100%-2rem)] max-w-md rounded-xl border border-hairline bg-surface p-0 text-primary backdrop:bg-black/40'}
+                    ? 'static m-0 h-full max-h-none w-80 max-w-none shrink-0 rounded-2xl border border-hairline bg-surface p-0 text-primary shadow-sm'
+                    : 'fixed inset-0 m-auto h-[90dvh] max-h-[90dvh] w-[calc(100%-2rem)] max-w-md rounded-2xl border border-hairline bg-surface p-0 text-primary shadow-floating backdrop:bg-black/40'}
             >
                 <div className="flex h-full min-h-0 flex-col">
                     <div className="flex shrink-0 items-center justify-between border-b border-hairline px-4 py-2">
                         <span className="text-sm font-semibold text-primary">Analysis</span>
-                        <button ref={closeButtonRef} type="button" onClick={closePanel} aria-label="Close AI workspace" className="flex min-h-11 min-w-11 items-center justify-center rounded-md text-secondary hover:bg-subtle">
+                        <button ref={closeButtonRef} type="button" onClick={closePanel} aria-label="Close AI workspace" className="flex min-h-10 min-w-10 items-center justify-center rounded-lg text-secondary transition-colors hover:bg-subtle">
                             <PanelRightClose size={18} aria-hidden="true" />
                         </button>
                     </div>

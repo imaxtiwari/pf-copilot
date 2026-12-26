@@ -47,7 +47,7 @@ export function AgentAvatar({ name, size = "md" }: AgentAvatarProps) {
     const meta = AGENT_META[name];
     return (
         <div
-            className={`inline-flex shrink-0 items-center justify-center rounded-md border border-hairline bg-subtle text-secondary font-semibold ${SIZE_CLASSES[size]}`}
+            className={`inline-flex shrink-0 items-center justify-center rounded-lg border border-hairline bg-canvas text-secondary font-semibold shadow-sm ${SIZE_CLASSES[size]}`}
             title={meta.title}
             aria-label={meta.title}
         >
