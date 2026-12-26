@@ -22,6 +22,7 @@ import type { InflationConfidence } from '@/lib/validation/schemas'
 import { isStale } from '@/lib/freshness'
 import { PageHeader } from '@/components/ui/page-header'
 import { StatusMessage } from '@/components/ui/status-message'
+import { PortfolioInsightCard } from '@/components/portfolio-insight-card'
 
 // ── page ──────────────────────────────────────────────────────────────────────
 
@@ -305,24 +306,11 @@ export default async function PortfolioPage() {
       )}
       {!insight && !insightFailed && <p className="text-sm">No portfolio insight is available yet.</p>}
       {insight && (
-        <section
-          className="mb-6 rounded-xl border-l-4 border-forest bg-surface p-4 sm:p-6"
-          aria-label="Portfolio insight"
-          data-testid="insight-card"
-        >
-          <div className="mb-2 flex flex-wrap items-baseline gap-2">
-            <span className="text-sm text-secondary">Source note</span>
-            <h2 className="w-full break-words text-2xl font-semibold text-primary">{insight.title}</h2>
-            <span className="ml-auto rounded bg-subtle px-2 py-0.5 text-xs uppercase tracking-wide text-secondary">
-              Insight
-            </span>
-          </div>
-          <p className="text-sm leading-relaxed text-primary">{insight.body}</p>
-          <p className="mt-2 text-sm text-secondary">
-            This insight is generated from your CAS data for educational purposes only. It is not
-            investment advice.
-          </p>
-        </section>
+        <PortfolioInsightCard
+          title={insight.title}
+          body={insight.body}
+          generatedAt={insight.generatedAt}
+        />
       )}
 
       {/* Timeline section */}
