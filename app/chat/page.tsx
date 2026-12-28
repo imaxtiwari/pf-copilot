@@ -11,6 +11,9 @@ import { subscribeToChatStream, type ChatStreamData } from '@/lib/sse-client'
 import { isStale } from '@/lib/freshness'
 import { LoadingIndicator } from '@/components/ui/loading-indicator'
 import { StatusMessage } from '@/components/ui/status-message'
+import { SelectionActions, type SelectionAction } from '@/components/ui/selection-actions'
+import { TaskPlan, type TaskStatus } from '@/components/ui/task-plan'
+import { RecommendationCard, type RecommendationOption } from '@/components/recommendation-card'
 
 // ── types ─────────────────────────────────────────────────────────────────────
 
@@ -68,12 +71,37 @@ function CitationChip({ citation }: { citation: Citation }) {
   )
 }
 
-function ChatBubble({ message }: { message: Message }) {
+function ChatBubble({ message, onSelectionAction }: { message: Message; onSelectionAction?: (action: SelectionAction, text: string) => void }) {
   const isUser = message.role === 'user'
   const hasStaleCitations =
     !isUser &&
     message.citations &&
     message.citations.some((c) => isStale({ lastSyncedAt: c.factsheet_date, freshnessDays: 7, isStale: false }))
+  const contentRef = useRef<HTMLDivElement>(null)
+  const [selectedText, setSelectedText] = useState('')
+
+  useEffect(() => {
+    function handleSelectionChange() {
+      const selection = window.getSelection()
+      if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+        setSelectedText('')
+        return
+      }
+      const range = selection.getRangeAt(0)
+      if (contentRef.current && (
+        contentRef.current.contains(range.commonAncestorContainer) ||
+        contentRef.current.contains(selection.anchorNode) ||
+        contentRef.current.contains(selection.focusNode)
+      )) {
+        setSelectedText(selection.toString().trim())
+      } else {
+        setSelectedText('')
+      }
+    }
+    document.addEventListener('selectionchange', handleSelectionChange)
+    return () => document.removeEventListener('selectionchange', handleSelectionChange)
+  }, [])
+
   return (
     <div className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}>
       <div
@@ -86,9 +114,16 @@ function ChatBubble({ message }: { message: Message }) {
           <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-forest">PF Copilot</p>
         )}
         {/* Content — preserve whitespace */}
-        <div className={`whitespace-pre-wrap text-base leading-relaxed text-primary [overflow-wrap:anywhere] ${isUser ? '' : 'rounded-2xl border border-hairline bg-surface px-5 py-4 shadow-sm'}`}>
+        <div ref={contentRef} className={`whitespace-pre-wrap text-base leading-relaxed text-primary [overflow-wrap:anywhere] ${isUser ? '' : 'rounded-2xl border border-hairline bg-surface px-5 py-4 shadow-sm'}`}>
           {message.content}
         </div>
+
+        {/* Selection actions for assistant responses */}
+        {!isUser && selectedText && onSelectionAction && (
+          <div className="mt-3">
+            <SelectionActions text={selectedText} onAction={onSelectionAction} />
+          </div>
+        )}
 
         {/* Citation chips */}
         {!isUser && message.citations && message.citations.length > 0 && (
@@ -113,6 +148,37 @@ function ChatBubble({ message }: { message: Message }) {
 
 function detectDevanagari(text: string): boolean {
   return /[\u0900-\u097F]/.test(text)
+}
+
+function buildTaskPlan(state: WorkspaceState | null): { id: string; label: string; status: TaskStatus }[] {
+  const steps = [
+    { id: 'gather', label: 'Gather portfolio and market data' },
+    { id: 'inflation', label: 'Adjust for inflation and risk' },
+    { id: 'verify', label: 'Verify against educational policy' },
+    { id: 'synthesize', label: 'Synthesize educational response' },
+  ]
+  const status = state?.copilotStatus ?? 'complete'
+  const stepStatus = (index: number): TaskStatus => {
+    if (status === 'complete') return 'completed'
+    if (status === 'analysing') return index === 0 ? 'running' : 'todo'
+    if (status === 'researching') return index === 0 ? 'completed' : index === 1 ? 'running' : 'todo'
+    if (status === 'cross-checking') return index <= 1 ? 'completed' : index === 2 ? 'running' : 'todo'
+    if (status === 'synthesizing') return index <= 2 ? 'completed' : 'running'
+    return 'todo'
+  }
+  return steps.map((step, index) => ({ ...step, status: stepStatus(index) }))
+}
+
+const FOLLOW_UP_OPTIONS: RecommendationOption[] = [
+  { id: 'explain-term', label: 'Explain a term', signal: 'positive' },
+  { id: 'show-sources', label: 'Show data sources', signal: 'neutral' },
+  { id: 'compare-funds', label: 'Compare two funds', signal: 'needs-review' },
+]
+
+const FOLLOW_UP_PROMPTS: Record<string, string> = {
+  'explain-term': 'Explain the key term from your last answer.',
+  'show-sources': 'Show me the data sources for your last answer.',
+  'compare-funds': 'Help me compare two funds in my portfolio.',
 }
 
 function buildObservedState(): WorkspaceState {
@@ -191,6 +257,7 @@ export default function ChatPage() {
   const [transportError, setTransportError] = useState(false)
   const [newContent, setNewContent] = useState(false)
   const [replyNotice, setReplyNotice] = useState('')
+  const [dismissedFollowUp, setDismissedFollowUp] = useState(false)
   const streamCloseRef = useRef<(() => void) | null>(null)
   const requestRef = useRef(0)
   const pendingRef = useRef(false)
@@ -296,6 +363,7 @@ export default function ChatPage() {
             } else {
               setWorkspaceState(buildCompleteState(assistant_message))
             }
+            setDismissedFollowUp(false)
             setReplyNotice('Response received. Available in the conversation.')
             finish()
           },
@@ -316,6 +384,28 @@ export default function ChatPage() {
     setInput(next)
     const detected = detectDevanagari(next) ? 'hi-en' : 'en'
     if (detected !== language) setLanguage(detected)
+  }
+
+  const selectionActionPrompts: Record<SelectionAction, string> = {
+    explain: 'Explain this in simpler terms:',
+    improve: 'Improve this explanation:',
+    shorten: 'Shorten this:',
+    tone: 'Rewrite this in a more neutral tone:',
+    grammar: 'Fix the grammar of this:',
+  }
+
+  function handleSelectionAction(action: SelectionAction, text: string) {
+    setInput(`${selectionActionPrompts[action]} "${text}"`)
+    setDismissedFollowUp(false)
+    inputRef.current?.focus()
+  }
+
+  function handleFollowUpSelect(optionId: string) {
+    const prompt = FOLLOW_UP_PROMPTS[optionId]
+    if (prompt) {
+      setInput(prompt)
+      inputRef.current?.focus()
+    }
   }
 
   // Submit on Enter (Shift+Enter = newline)
@@ -427,8 +517,25 @@ export default function ChatPage() {
           )}
 
           {messages.map((msg, i) => (
-            <ChatBubble key={msg.id ?? i} message={msg} />
+            <ChatBubble key={msg.id ?? i} message={msg} onSelectionAction={handleSelectionAction} />
           ))}
+
+          {/* Educational follow-up suggestions */}
+          {historyStatus === 'ready' && !loading && !dismissedFollowUp && messages.some((m) => m.role === 'assistant') && (
+            <RecommendationCard
+              question="Want to explore further?"
+              suggestion="Here are a few educational follow-ups you can ask about the response above."
+              options={FOLLOW_UP_OPTIONS}
+              confidence="medium"
+              onSelectOption={handleFollowUpSelect}
+              onDismiss={() => setDismissedFollowUp(true)}
+              onAccept={() => {
+                setInput(FOLLOW_UP_PROMPTS['explain-term'])
+                setDismissedFollowUp(false)
+                inputRef.current?.focus()
+              }}
+            />
+          )}
 
         </div>
       </div>
@@ -500,12 +607,22 @@ export default function ChatPage() {
     <AIWorkspaceShell
       panel={
         workspaceState ? (
-          <AgentActivityPanel
-            state={workspaceState}
-            expanded={panelExpanded}
-            presentationStatus={transportError ? 'error' : undefined}
-            onToggleExpand={() => setPanelExpanded((p) => !p)}
-          />
+          <div className="space-y-4">
+            <TaskPlan
+              title="Analysis plan"
+              steps={buildTaskPlan(workspaceState)}
+              duration="0:00"
+              status={workspaceState.copilotStatus === 'complete' ? 'completed' : 'running'}
+              onRun={() => { /* Plan is driven by the live stream; Run is a no-op in this milestone. */ }}
+              onAddStep={() => { /* Placeholder for future manual plan editing. */ }}
+            />
+            <AgentActivityPanel
+              state={workspaceState}
+              expanded={panelExpanded}
+              presentationStatus={transportError ? 'error' : undefined}
+              onToggleExpand={() => setPanelExpanded((p) => !p)}
+            />
+          </div>
         ) : (
           <div className="flex h-full flex-col justify-center rounded-2xl border border-hairline bg-canvas p-6 shadow-sm">
             <div className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-hairline bg-surface shadow-sm">

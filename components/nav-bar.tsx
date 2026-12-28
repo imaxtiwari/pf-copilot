@@ -1,10 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
-import { useEffect, useState } from 'react'
-import { Menu, ChevronLeft, ChevronRight, User, Briefcase, Upload, MessageSquare } from 'lucide-react'
+import { usePathname, useRouter } from 'next/navigation'
+import { useEffect, useState, useCallback } from 'react'
+import { Menu, ChevronLeft, ChevronRight, User, Briefcase, Upload, MessageSquare, Search } from 'lucide-react'
 import { NavigationDrawer, longestActiveIndex, type NavItem } from '@/components/ui/navigation-drawer'
+import { CommandSearch, type SearchItem } from '@/components/ui/command-search'
 
 const ICONS = {
   Onboarding: User,
@@ -20,14 +21,39 @@ const NAV_LINKS: NavItem[] = [
   { label: 'Chat', href: '/chat' },
 ] as const
 
+const SEARCH_ITEMS: SearchItem[] = [
+  { id: 'home', label: 'Home', shortcut: 'H' },
+  ...NAV_LINKS.map((item) => ({ id: item.href, label: item.label, href: item.href })),
+]
+
 export default function NavBar() {
   const pathname = usePathname()
+  const router = useRouter()
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [collapsed, setCollapsed] = useState(false)
+  const [searchOpen, setSearchOpen] = useState(false)
 
   useEffect(() => {
     document.documentElement.style.setProperty('--nav-rail-width', collapsed ? '4rem' : '14rem')
   }, [collapsed])
+
+  const openSearch = useCallback(() => setSearchOpen(true), [])
+  const closeSearch = useCallback(() => setSearchOpen(false), [])
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault()
+        setSearchOpen((open) => !open)
+      }
+      if (event.key === 'Escape' && searchOpen) {
+        event.preventDefault()
+        closeSearch()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [searchOpen, closeSearch])
 
   return (
     <>
@@ -45,17 +71,46 @@ export default function NavBar() {
           >
             PF Copilot
           </Link>
-          <button
-            type="button"
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Open navigation"
-            aria-expanded={drawerOpen}
-            className="flex min-h-11 min-w-11 items-center justify-center rounded-md p-2 text-secondary hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-          >
-            <Menu size={20} aria-hidden="true" />
-          </button>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={openSearch}
+              aria-label="Search"
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-md p-2 text-secondary hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            >
+              <Search size={20} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDrawerOpen(true)}
+              aria-label="Open navigation"
+              aria-expanded={drawerOpen}
+              className="flex min-h-11 min-w-11 items-center justify-center rounded-md p-2 text-secondary hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
+            >
+              <Menu size={20} aria-hidden="true" />
+            </button>
+          </div>
         </div>
       </header>
+
+      {/* Command palette */}
+      {searchOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[15vh] backdrop-blur-sm"
+          onClick={(e) => { if (e.target === e.currentTarget) closeSearch() }}
+        >
+          <div className="w-full max-w-lg">
+            <CommandSearch
+              items={SEARCH_ITEMS}
+              placeholder="Search pages and actions…"
+              onSelect={(item) => {
+                closeSearch()
+                if (item.href) router.push(item.href)
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Desktop rail */}
       <nav
@@ -70,15 +125,25 @@ export default function NavBar() {
           >
             PF Copilot
           </Link>
-          <button
-            type="button"
-            onClick={() => setCollapsed((c) => !c)}
-            aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
-            aria-pressed={collapsed}
-            className={`flex min-h-10 min-w-10 items-center justify-center rounded-md text-secondary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${collapsed ? 'mx-auto' : ''}`}
-          >
-            {collapsed ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
-          </button>
+          <div className={`flex items-center ${collapsed ? 'mx-auto' : 'gap-1'}`}>
+            <button
+              type="button"
+              onClick={openSearch}
+              aria-label="Search"
+              className={`flex min-h-10 min-w-10 items-center justify-center rounded-md text-secondary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${collapsed ? 'mx-auto' : ''}`}
+            >
+              <Search size={18} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setCollapsed((c) => !c)}
+              aria-label={collapsed ? 'Expand navigation' : 'Collapse navigation'}
+              aria-pressed={collapsed}
+              className={`flex min-h-10 min-w-10 items-center justify-center rounded-md text-secondary transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest ${collapsed ? 'mx-auto' : ''}`}
+            >
+              {collapsed ? <ChevronRight size={18} aria-hidden="true" /> : <ChevronLeft size={18} aria-hidden="true" />}
+            </button>
+          </div>
         </div>
         <ul className="flex flex-1 flex-col gap-1 p-2">
           {NAV_LINKS.map(({ label, href }, index) => {

@@ -1,10 +1,12 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import NavBar from '@/components/nav-bar'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 
 vi.mock('next/navigation', () => ({
     usePathname: vi.fn(),
+    useRouter: vi.fn(() => ({ push: vi.fn() })),
 }))
 
 describe('NavBar', () => {
@@ -70,5 +72,34 @@ describe('NavBar', () => {
         const chatLink = within(desktopNav).getByRole('link', { name: /chat/i })
         expect(chatLink).toHaveAttribute('aria-label', 'Chat')
         expect(chatLink.querySelector('span.sr-only')).toHaveTextContent('Chat')
+    })
+
+    it('opens the command palette from the mobile search button', async () => {
+        const user = userEvent.setup()
+        render(<NavBar />)
+        const searchButton = within(screen.getByRole('banner')).getByRole('button', { name: /search/i })
+        await user.click(searchButton)
+        expect(screen.getByRole('textbox', { name: /search pages and actions/i })).toBeInTheDocument()
+        expect(screen.getByRole('option', { name: /portfolio/i })).toBeInTheDocument()
+    })
+
+    it('opens the command palette with Cmd+K and closes on Escape', async () => {
+        const user = userEvent.setup()
+        render(<NavBar />)
+        await user.keyboard('{Meta>}k{/Meta}')
+        expect(screen.getByRole('textbox', { name: /search pages and actions/i })).toBeInTheDocument()
+        await user.keyboard('{Escape}')
+        expect(screen.queryByRole('textbox', { name: /search pages and actions/i })).not.toBeInTheDocument()
+    })
+
+    it('navigates when a command palette item is selected', async () => {
+        const user = userEvent.setup()
+        const push = vi.fn()
+        vi.mocked(useRouter).mockReturnValue({ push } as unknown as ReturnType<typeof useRouter>)
+        render(<NavBar />)
+        await user.click(within(screen.getByRole('banner')).getByRole('button', { name: /search/i }))
+        await user.click(screen.getByRole('option', { name: /chat/i }))
+        expect(push).toHaveBeenCalledWith('/chat')
+        expect(screen.queryByRole('textbox', { name: /search pages and actions/i })).not.toBeInTheDocument()
     })
 })
